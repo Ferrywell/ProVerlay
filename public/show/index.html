@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>ProVerlay — Show</title>
+    <meta name="color-scheme" content="light dark" />
+    <script src="/public/shared/app-shell.js"></script>
+    <link rel="icon" href="/public/shared/proverlay-logo.png" type="image/png" />
+    <link rel="stylesheet" href="/public/shared/tahoe.css" />
+    <link rel="stylesheet" href="/public/shared/form-controls.css" />
+    <link rel="stylesheet" href="/public/shared/operate-panel.css" />
+    <link rel="stylesheet" href="/public/show/show.css" />
+  </head>
+  <body class="show-page">
+    <header class="pv-app-header" data-section="show">
+      <div class="pv-app-header__title"><h1>Show</h1></div>
+    </header>
+
+    <main class="show" id="show">
+      <div class="show__left">
+        <div class="show__top" id="show-top"></div>
+        <nav class="show__list" id="show-list" aria-label="Widgets"></nav>
+      </div>
+      <section class="show__air" id="show-air" aria-label="On air"></section>
+      <section class="show__panel" id="show-panel" aria-labelledby="show-title">
+        <button type="button" class="button button--ghost show__back" id="show-back">‹ All</button>
+        <h2 class="show__title" id="show-title"></h2>
+        <div class="programme" id="show-programme" hidden></div>
+        <div id="show-cards" class="show__cards"></div>
+        <footer class="show__foot" id="show-foot" hidden></footer>
+      </section>
+    </main>
+
+    <nav class="show-tabs" id="show-tabs" aria-label="Show"></nav>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/public/shared/app-header.js"></script>
+    <script type="module" src="/public/show/show.js"></script>
+  </body>
+</html>

@@ -12,10 +12,8 @@ export function countdownTargetFromDuration(minutes = 0, seconds = 0) {
 
 export function countdownShouldTick(graphic) {
   if (!graphic || graphic.type !== 'streamCountdown') return false
-  if (!graphic.data?.targetDateTime) return false
-  const ms = msUntilTarget(graphic.data.targetDateTime)
-  if (ms <= 0 && graphic.data?.hideWhenExpired) return false
-  return true
+  // Also past the target: the last tick is the one that shows 0:00 or hides the clock.
+  return Boolean(graphic.data?.targetDateTime)
 }
 
 export function formatCountdown(ms, format = 'mm:ss') {

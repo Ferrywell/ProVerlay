@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>ProVerlay — Running text</title>
+    <meta name="color-scheme" content="light dark" />
+    <script src="/public/shared/app-shell.js"></script>
+    <link rel="icon" href="/public/shared/proverlay-logo.png" type="image/png" />
+    <link rel="stylesheet" href="/public/shared/tahoe.css" />
+    <link rel="stylesheet" href="/public/shared/form-controls.css" />
+    <link rel="stylesheet" href="/public/shared/operate-panel.css" />
+    <link rel="stylesheet" href="/public/ticker/ticker.css" />
+  </head>
+  <body class="ticker-page">
+    <header class="ticker-page__head">
+      <h1>Running text</h1>
+      <div id="connection-status" class="pill pill--sync is-connecting" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span><span class="status-label">Connecting…</span>
+      </div>
+    </header>
+    <main id="tickers"></main>
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/public/ticker/ticker.js"></script>
+  </body>
+</html>

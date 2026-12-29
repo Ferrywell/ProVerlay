@@ -14,6 +14,9 @@ import multer from 'multer'
 import { createApiRouter } from './api.js'
 import { loadState, getState, onStateChange, resetState } from './state.js'
 import { initF1Timing, shutdownF1Timing } from './f1Timing.js'
+import { initLowerThirdDesk, shutdownLowerThirdDesk } from './lowerThirdDesk.js'
+import { endOldRun } from './programme.js'
+import { initIsuResults, shutdownIsuResults } from './isuResults.js'
 import { initImageTimers, shutdownImageTimers } from './imageWidget.js'
 import { initDataSources, shutdownDataSources } from './dataSources.js'
 import { detectDevice, preferredDashboard } from './device.js'
@@ -119,6 +122,7 @@ export function createApp({ dataDir, port = Number(process.env.PORT || 2014), ho
       page,
       label: `${kind} on ${where}${width && height ? ` (${width}×${height})` : ''}`,
       obs,
+      preview: Boolean(info.preview),
       obsVersion: cleanText(info.obsVersion, 40),
       filter: cleanText(info.filter, 120),
       userAgent: cleanText(socket.handshake.headers['user-agent'], 300),
@@ -217,14 +221,16 @@ export function createApp({ dataDir, port = Number(process.env.PORT || 2014), ho
   })
 
   app.get('/control', (req, res) => {
-    // Decision A: tablets/phones use Operator for live control — not the dense desktop dashboard.
+    // Decision A: tablets/phones use Show for live control — not the dense desktop dashboard.
     const device = detectDevice(req.headers['user-agent'] || '')
     if (device === 'mobile' || device === 'tablet') {
-      return res.redirect('/operator')
+      return res.redirect('/show')
     }
     res.sendFile(path.join(ROOT, 'public', 'control', 'index.html'))
   })
 
+  app.get('/show', sendPage('show'))
+  app.get('/ticker', sendPage('ticker'))
   app.get('/design', sendPage('design'))
   app.get('/operator', sendPage('operator'))
   app.get('/operate/:widgetId', sendPage('operate'))
@@ -288,6 +294,7 @@ export function createApp({ dataDir, port = Number(process.env.PORT || 2014), ho
   let unsubscribeProjects = null
   let unsubscribeDebug = null
   let unsubscribeStateLog = null
+  let runTimer = null
   let started = false
 
   async function listen() {
@@ -310,6 +317,12 @@ export function createApp({ dataDir, port = Number(process.env.PORT || 2014), ho
         .catch((err) => console.error('[socket] projectsChanged failed:', err.message))
     })
     initF1Timing(io)
+    initIsuResults(io)
+    const checkRun = () => Promise.resolve(endOldRun()).catch((err) => console.error('[ProVerlay] Programme:', err.message))
+    checkRun()
+    runTimer = setInterval(checkRun, 30_000)
+    runTimer.unref()
+    initLowerThirdDesk()
     initImageTimers()
     await initDataSources(io)
     started = true
@@ -340,6 +353,9 @@ export function createApp({ dataDir, port = Number(process.env.PORT || 2014), ho
     if (!started) return
     started = false
     shutdownF1Timing()
+    shutdownIsuResults()
+    clearInterval(runTimer)
+    shutdownLowerThirdDesk()
     shutdownImageTimers()
     shutdownDataSources()
     unsubscribe?.()

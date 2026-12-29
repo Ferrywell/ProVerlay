@@ -96,15 +96,15 @@ export function describeListenError(err, port, platform = process.platform) {
 }
 
 /**
- * URL another device on the network should open for the Operator (iPad,
+ * URL another device on the network should open to run the show (iPad,
  * phone). Prefers a private LAN address; falls back to 127.0.0.1.
  * @param {{ urls: { lan: { ip: string, path: string, url: string }[] } }} network buildNetworkUrls() result
  */
 export function pickOperatorUrl(network, port) {
-  const lan = (network?.urls?.lan || []).filter((entry) => entry.path === 'operator')
+  const lan = (network?.urls?.lan || []).filter((entry) => entry.path === 'show')
   const rank = (ip) => (/^192\.168\./.test(ip) ? 0 : /^10\./.test(ip) ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3)
   lan.sort((a, b) => rank(a.ip) - rank(b.ip))
-  return lan[0]?.url || `${localUrlForPort(port)}/operator`
+  return lan[0]?.url || `${localUrlForPort(port)}/show`
 }
 
 /**

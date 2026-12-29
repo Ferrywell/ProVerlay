@@ -3,6 +3,9 @@
  * files), preview, mapping onto widget lists, project variables and the
  * key/value variable source. Server side: server/dataSources.js.
  */
+import { DATA_LISTS, PROGRAMME_COLUMNS, guessHeader } from '/public/shared/data-lists.js'
+import { createShowCheck } from '/public/data/show-check.js'
+import { createShowData } from '/public/data/show-data.js'
 import { sharedSocket } from '/public/shared/connection.js'
 import { showToast, showErrorToast, withPending } from '/public/shared/toast.js'
 import { BUILTIN_VARIABLES, usedVariableNames } from '/public/shared/variables.js'
@@ -14,58 +17,30 @@ const variableSourceForm = document.getElementById('variable-source-form')
 const sourceVariableList = document.getElementById('source-variable-list')
 const hostsForm = document.getElementById('hosts-form')
 
-/** Fields a column can feed, per widget type (server/dataBindings.js). */
-const BINDABLE = {
-  lowerThirdShow: {
-    label: 'Lower thirds',
-    fields: [
-      ['name', 'Name', true],
-      ['title', 'Title'],
-      ['company', 'Organization']
-    ]
-  },
-  customTicker: { label: 'Ticker', fields: [['text', 'Message', true]] },
-  quizShow: {
-    label: 'Quiz',
-    fields: [
-      ['question', 'Question', true],
-      ['optionA', 'Answer A'],
-      ['optionB', 'Answer B'],
-      ['optionC', 'Answer C'],
-      ['optionD', 'Answer D'],
-      ['correct', 'Correct answer (1–4, A–D or its text)']
-    ]
-  },
-  image: {
-    label: 'Image',
-    fields: [
-      ['src', 'File name (in the project assets)', true],
-      ['name', 'Display name']
-    ]
-  }
-}
-
-/** Header names that probably belong to a field (first match wins). */
-const GUESS = {
-  name: ['name', 'naam', 'person', 'speaker'],
-  title: ['title', 'titel', 'role', 'function', 'functie'],
-  company: ['organization', 'organisation', 'organisatie', 'company', 'club', 'bedrijf'],
-  text: ['message', 'text', 'tekst', 'line', 'bericht'],
-  question: ['question', 'vraag'],
-  optionA: ['a', 'answer a', 'option a', 'answer 1'],
-  optionB: ['b', 'answer b', 'option b', 'answer 2'],
-  optionC: ['c', 'answer c', 'option c', 'answer 3'],
-  optionD: ['d', 'answer d', 'option d', 'answer 4'],
-  correct: ['correct', 'answer', 'juist', 'goed'],
-  src: ['file', 'filename', 'image', 'src', 'bestand'],
-  key: ['key', 'name', 'variable', 'naam'],
-  value: ['value', 'waarde', 'text']
-}
+const KEY_VALUE = { key: ['key', 'name', 'variable', 'naam'], value: ['value', 'waarde', 'text'] }
+/** Copies the rows into the programme once: the times are moved by hand during the show. */
+const PROGRAMME = 'programme'
+const columnsOf = (graphicId) => (graphicId === PROGRAMME ? PROGRAMME_COLUMNS : DATA_LISTS[state.graphics.find((g) => g.id === graphicId)?.type]?.columns)
 
 let data = { sources: [], variableSource: null, dataSettings: { allowedHosts: [] } }
 let state = null
 const previews = new Map() // sourceId -> { fetchedAt, headers, rows, total }
 let pendingRender = false
+const spreadsheets = document.getElementById('spreadsheets')
+const showData = createShowData({
+  tabs: document.getElementById('list-tabs'),
+  table: document.getElementById('list-table'),
+  notesLine: document.getElementById('prepare-notes'),
+  onlyButton: document.getElementById('only-notes'),
+  check: createShowCheck()
+})
+
+/** The spreadsheets are behind one line; a link to a source opens it. */
+function openSpreadsheets() {
+  if (location.hash.startsWith('#source-')) spreadsheets.open = true
+}
+window.addEventListener('hashchange', openSpreadsheets)
+openSpreadsheets()
 
 const escapeHtml = (value = '') =>
   String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
@@ -95,20 +70,6 @@ async function run(button, fn, success) {
     showErrorToast(err.message)
     return null
   }
-}
-
-function guessColumn(field, headers) {
-  const wanted = GUESS[field] || [field]
-  const lower = headers.map((h) => h.toLowerCase().trim())
-  for (const w of wanted) {
-    const i = lower.indexOf(w)
-    if (i !== -1) return headers[i]
-  }
-  for (const w of wanted.filter((x) => x.length > 2)) {
-    const i = lower.findIndex((h) => h.includes(w))
-    if (i !== -1) return headers[i]
-  }
-  return ''
 }
 
 function timeText(iso) {
@@ -165,7 +126,7 @@ function previewHtml(s) {
 }
 
 function bindableGraphics() {
-  return (state?.graphics || []).filter((g) => Object.hasOwn(BINDABLE, g.type))
+  return (state?.graphics || []).filter((g) => Object.hasOwn(DATA_LISTS, g.type))
 }
 
 function mappingHtml(s) {
@@ -175,25 +136,22 @@ function mappingHtml(s) {
     ? `<ul class="linked-list">${linked
         .map(
           (g) =>
-            `<li>${escapeHtml(g.name || g.id)} <span class="hint">(${escapeHtml(BINDABLE[g.type].label)})</span><button type="button" class="button button--secondary" data-unlink="${escapeHtml(g.id)}">Unlink</button></li>`
+            `<li>${escapeHtml(g.name || g.id)} <span class="hint">(${escapeHtml(DATA_LISTS[g.type].label)})</span><button type="button" class="button button--secondary" data-unlink="${escapeHtml(g.id)}">Unlink</button></li>`
         )
         .join('')}</ul>`
     : '<p class="hint">No widgets use this source yet.</p>'
   if (!headers.length) return `<div class="mapping">${linkedHtml}</div>`
-  const widgets = bindableGraphics()
-  if (!widgets.length) {
-    return `<div class="mapping">${linkedHtml}<p class="hint">Add a Lower thirds, Ticker, Quiz or Image widget in the dashboard to fill it from this source.</p></div>`
-  }
-  const options = widgets
-    .map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name || g.id)} (${escapeHtml(BINDABLE[g.type].label)})</option>`)
-    .join('')
+  const options = [
+    ...bindableGraphics().map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name || g.id)} (${escapeHtml(DATA_LISTS[g.type].label)})</option>`),
+    `<option value="${PROGRAMME}">Programme (copied once, replaces the list)</option>`
+  ].join('')
   return `<details class="mapping" data-mapping="${escapeHtml(s.id)}">
     <summary>Use this data in a widget</summary>
     ${linkedHtml}
     <form class="mapping-form" data-mapping-form="${escapeHtml(s.id)}">
-      <label class="field"><span>Widget</span><select name="graphicId">${options}</select></label>
+      <label class="field"><span>Fill</span><select name="graphicId">${options}</select></label>
       <div class="mapping-fields" style="display:contents"></div>
-      <div class="action-group"><button class="button button--primary" type="submit">Fill this widget from the source</button></div>
+      <div class="action-group"><button class="button button--primary" type="submit">Fill from the source</button></div>
     </form>
   </details>`
 }
@@ -201,12 +159,14 @@ function mappingHtml(s) {
 function fieldSelectsHtml(sourceId, graphicId) {
   const source = data.sources.find((s) => s.id === sourceId)
   const graphic = (state?.graphics || []).find((g) => g.id === graphicId)
-  if (!source || !graphic) return ''
+  const columns = columnsOf(graphicId)
+  if (!source || !columns) return ''
   const headers = source.status?.headers || []
-  const existing = graphic.data?.dataBinding?.sourceId === sourceId ? graphic.data.dataBinding.columns || {} : {}
-  return BINDABLE[graphic.type].fields
-    .map(([field, label, required]) => {
-      const current = existing[field] ?? guessColumn(field, headers)
+  const existing = graphic?.data?.dataBinding?.sourceId === sourceId ? graphic.data.dataBinding.columns || {} : {}
+  return columns
+    .map((column) => {
+      const [field, label, required] = column
+      const current = existing[field] ?? guessHeader(column, headers)
       const opts = [`<option value="">${required ? 'Choose a column' : '— none —'}</option>`]
         .concat(headers.map((h) => `<option value="${escapeHtml(h)}"${h === current ? ' selected' : ''}>${escapeHtml(h)}</option>`))
         .join('')
@@ -265,7 +225,7 @@ function renderSources() {
     form.querySelector('.mapping-fields').innerHTML = fieldSelectsHtml(form.dataset.mappingForm, select.value)
   }
   for (const id of open) sourceList.querySelector(`details[data-mapping="${CSS.escape(id)}"]`)?.setAttribute('open', '')
-  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'nearest' })
+  if (location.hash.startsWith('#source-')) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'nearest' })
 }
 
 sourceList.addEventListener('focusout', () => {
@@ -378,6 +338,12 @@ sourceList.addEventListener('submit', async (event) => {
   }
   const graphicId = form.elements.graphicId.value
   const button = form.querySelector('button[type="submit"]')
+  if (graphicId === PROGRAMME) {
+    if (state.programme?.items?.length && !window.confirm('Replace the whole programme by the rows of this source?')) return
+    const done = await run(button, () => api('POST', '/api/programme/import', { sourceId: form.dataset.mappingForm, columns }))
+    if (done) showToast(`${done.added} items in the programme${done.skipped ? `; ${done.skipped} rows without a time or title left out` : ''}`, { type: 'success' })
+    return
+  }
   const result = await run(
     button,
     () => api('PUT', `/api/graphics/${encodeURIComponent(graphicId)}/data-binding`, { sourceId: form.dataset.mappingForm, columns }),
@@ -511,8 +477,8 @@ function fillVariableColumns() {
   const source = data.sources.find((s) => s.id === variableSourceForm.elements.sourceId.value)
   const headers = source?.status?.headers || []
   const same = Boolean(vs && source && vs.sourceId === source.id)
-  const keyCurrent = same ? vs.keyColumn : guessColumn('key', headers)
-  const valueCurrent = same ? vs.valueColumn : guessColumn('value', headers)
+  const keyCurrent = same ? vs.keyColumn : guessHeader(['key', '', false, KEY_VALUE.key], headers)
+  const valueCurrent = same ? vs.valueColumn : guessHeader(['value', '', false, KEY_VALUE.value], headers)
   variableSourceForm.elements.keyColumn.innerHTML = columnOptions(headers, keyCurrent, 'Key column')
   variableSourceForm.elements.valueColumn.innerHTML = columnOptions(headers, valueCurrent, 'Value column')
 }
@@ -557,6 +523,7 @@ async function refreshAll() {
   try {
     const [nextState, nextData] = await Promise.all([api('GET', '/api/state'), api('GET', '/api/data-sources')])
     state = nextState
+    showData.sync(state)
     renderVariables()
     await applyData(nextData)
   } catch (err) {
@@ -578,6 +545,7 @@ if (socket) {
       refreshAll()
       return
     }
+    showData.sync(state)
     renderVariables()
     renderVariableWarnings()
     renderSources()

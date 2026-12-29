@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import {
   getState,
+  updateState,
   patchState,
   getGraphic,
   patchGraphic,
@@ -33,6 +34,7 @@ import {
   importProjectFromZip,
   saveAsset,
   listAssets,
+  deleteAsset,
   duplicateProject,
   deleteProject,
   projectExists,
@@ -41,7 +43,22 @@ import {
 import { CUSTOM_CSS_MAX_BYTES, customCssVersion } from './customCss.js'
 import { analyzeImageBuffer, buildGraphicDataFromCompose } from './composeAnalyze.js'
 import { createGraphicFromType } from './graphicDefaults.js'
+import { addPeople, deletePerson, makeReady, takeSides, updatePerson } from './lowerThirdDesk.js'
+import { addGroup, clearAll, deleteGroup, listGroups, moveGraphic, putBack, updateGroup } from './groups.js'
+import { isuEvents, isuLists, liveResults } from './isuResults.js'
 import { getLiveSnapshot, importDriversOnce } from './f1Timing.js'
+import {
+  addProgrammeItem,
+  deleteProgrammeItem,
+  importProgramme,
+  getProgramme,
+  shiftProgramme,
+  updateProgrammeItem,
+  updateProgrammeSettings,
+  startProgrammeItem,
+  undoProgrammeStart,
+  resetProgramme
+} from './programme.js'
 import { buildDebugSnapshot } from './debugSnapshot.js'
 import {
   addLowerThirdEntry,
@@ -74,7 +91,9 @@ import {
   setVariables,
   updateSource
 } from './dataSources.js'
-import { HttpError, badRequest, isPlainObject, isValidProjectId } from './validation.js'
+import { HttpError, badRequest, deepMerge, isPlainObject, isValidProjectId } from './validation.js'
+import { followPatch } from '../public/shared/brand.js'
+import { fileUsage } from '../public/shared/project-check.js'
 
 const execFileAsync = promisify(execFile)
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } })
@@ -281,6 +300,38 @@ export function createApiRouter({ getPort = () => Number(process.env.PORT || 201
     res.json({ filename, url: `/projects/${id}/assets/${encodeURIComponent(filename)}` })
   })
 
+  /** To the trash folder. 409 with `usedIn` while a widget, the brand or the CSS uses it, unless ?force=1. */
+  router.delete('/projects/:id/assets/:file', async (req, res) => {
+    const id = requireProjectId(req.params.id)
+    if (id === getState().projectId && req.query.force !== '1') {
+      const usedIn = fileUsage(getState(), await readCustomCss(id)).get(req.params.file)
+      if (usedIn && (await listAssets(id)).some((a) => a.filename === req.params.file)) return res.status(409).json({ error: `${req.params.file} is used in: ${usedIn.join(', ')}`, usedIn })
+    }
+    res.json(await deleteAsset(id, req.params.file))
+  })
+
+  /** Open render pages, for the show check on any device (the Debug console is for this computer only). */
+  router.get('/outputs', (_req, res) => {
+    res.set('Cache-Control', 'no-store')
+    res.json(getDebugClients().filter((c) => c.page === 'render').map(({ label, preview, filter }) => ({ label, preview: Boolean(preview), filter })))
+  })
+
+  /** Let one widget ({ id }) or all of them follow the brand. Answers with what it was, to put back. */
+  router.post('/brand/follow', async (req, res) => {
+    const { id } = req.body || {}
+    const undo = []
+    await updateState((state) => {
+      const graphics = state.graphics.map((g) => {
+        const change = (id === undefined || id === g.id) && followPatch(state.brand, g)
+        if (!change) return g
+        undo.push({ id: g.id, data: change.undo })
+        return { ...g, data: deepMerge(g.data, change.patch) }
+      })
+      return undo.length ? { ...state, graphics } : null
+    })
+    res.json({ changed: undo.length, undo })
+  })
+
   router.post('/projects/:id/analyze-image', upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'No PNG received' })
     const allowedTypes = ['image/png', 'image/webp']
@@ -342,6 +393,107 @@ export function createApiRouter({ getPort = () => Number(process.env.PORT || 201
 
   router.post('/brands/:id/apply', async (req, res) => {
     res.json(await applyBrand(req.params.id))
+  })
+
+  /* ----------------------------------------------------------- programme */
+
+  router.get('/programme', (_req, res) => {
+    res.json(getProgramme())
+  })
+
+  router.patch('/programme', async (req, res) => {
+    res.json(await updateProgrammeSettings(jsonBody(req)))
+  })
+
+  router.post('/programme/items', async (req, res) => {
+    res.status(201).json(await addProgrammeItem(jsonBody(req)))
+  })
+
+  /** { sourceId, columns: { time, title, sub? } }: replace the list by the rows of a data source. */
+  router.post('/programme/import', async (req, res) => {
+    res.json(await importProgramme(jsonBody(req)))
+  })
+
+  router.patch('/programme/items/:id', async (req, res) => {
+    res.json(await updateProgrammeItem(req.params.id, jsonBody(req)))
+  })
+
+  /** Start this item now. Undo puts back what it was; reset the planned times. */
+  router.post('/programme/items/:id/start', async (req, res) => {
+    res.json(await startProgrammeItem(req.params.id))
+  })
+
+  router.post('/programme/undo', async (_req, res) => {
+    res.json(await undoProgrammeStart())
+  })
+
+  router.post('/programme/reset', async (_req, res) => {
+    res.json(await resetProgramme())
+  })
+
+  router.delete('/programme/items/:id', async (req, res) => {
+    res.json(await deleteProgrammeItem(req.params.id))
+  })
+
+  /** { minutes }: running late (or early), move everything that still has to start. */
+  router.post('/programme/shift', async (req, res) => {
+    res.json(await shiftProgramme(jsonBody(req)))
+  })
+
+  /* ------------------------------------------- groups, order and clear */
+
+  router.get('/groups', (_req, res) => {
+    res.json(listGroups())
+  })
+
+  router.post('/groups', async (req, res) => {
+    res.status(201).json(await addGroup(jsonBody(req)))
+  })
+
+  router.patch('/groups/:id', async (req, res) => {
+    res.json(await updateGroup(req.params.id, jsonBody(req)))
+  })
+
+  router.delete('/groups/:id', async (req, res) => {
+    res.json(await deleteGroup(req.params.id))
+  })
+
+  router.post('/graphics/:id/move', async (req, res) => {
+    const graphics = await moveGraphic(req.params.id, jsonBody(req))
+    if (!graphics) return res.status(404).json({ error: 'Graphic not found' })
+    res.json(graphics)
+  })
+
+  /** Everything off air, except the groups that stay. */
+  router.post('/clear', async (_req, res) => {
+    res.json(await clearAll())
+  })
+
+  router.post('/clear/undo', async (_req, res) => {
+    res.json(await putBack())
+  })
+
+  /* ------------------------------------------------ lower thirds widget */
+
+  router.post('/graphics/:id/lower-thirds/people', async (req, res) => {
+    res.status(201).json(await addPeople(req.params.id, jsonBody(req)))
+  })
+
+  router.patch('/graphics/:id/lower-thirds/people/:person', async (req, res) => {
+    res.json(await updatePerson(req.params.id, req.params.person, jsonBody(req)))
+  })
+
+  router.delete('/graphics/:id/lower-thirds/people/:person', async (req, res) => {
+    res.json(await deletePerson(req.params.id, req.params.person))
+  })
+
+  router.post('/graphics/:id/lower-thirds/ready', async (req, res) => {
+    res.json(await makeReady(req.params.id, jsonBody(req)))
+  })
+
+  /** { on: ['left', 'right'], off: [] }: put sides on or off air in one step. */
+  router.post('/graphics/:id/lower-thirds/take', async (req, res) => {
+    res.json(await takeSides(req.params.id, jsonBody(req)))
   })
 
   /* ------------------------------------------------------------ graphics */
@@ -583,6 +735,20 @@ export function createApiRouter({ getPort = () => Number(process.env.PORT || 201
   /** Variables from a source: `{ sourceId, keyColumn, valueColumn }`, or `{ sourceId: null }`. */
   router.put('/variable-source', async (req, res) => {
     res.json(await setVariableSource(jsonBody(req)))
+  })
+
+  /* ------------------------------------------------- results (ISU, live) */
+
+  router.get('/results', (_req, res) => {
+    res.json(liveResults())
+  })
+
+  router.get('/results/events', async (_req, res) => {
+    res.json(await isuEvents())
+  })
+
+  router.get('/results/events/:event', async (req, res) => {
+    res.json(await isuLists(req.params.event))
   })
 
   /* ------------------------------------------------------------------ F1 */

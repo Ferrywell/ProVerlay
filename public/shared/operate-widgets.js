@@ -57,6 +57,25 @@ function offerTickerUndo(graphicId, removed, index, getGraphic) {
   })
 }
 
+/** The list of messages with its "New message" row; also used by the info bar. */
+export const tickerMessagesHtml = (g) => `<div class="pv-group__cell pv-group__cell--flush op-cell--list">
+        <ul class="ticker-msg-list">${tickerRowsHtml(migrateTickerMessages(g.data?.messages || []))}</ul>
+      </div>
+      <div class="pv-group__cell ticker-compose">
+        <label class="field op-field">
+          <span>New message</span>
+          <span class="ticker-compose__row">
+            <input type="text" data-local="ticker-new" maxlength="1000" placeholder="Type a message…" enterkeyhint="done" />
+            <button type="button" class="button button--primary ticker-compose__add" data-action="ticker-add">Add</button>
+          </span>
+        </label>
+        <p class="op-status">New messages start disabled — tick one to put it in the ticker.</p>
+      </div>`
+
+export function updateTickerMessages(card, g) {
+  replaceHtmlKeepFocus(card.querySelector('.ticker-msg-list'), tickerRowsHtml(migrateTickerMessages(g.data?.messages || [])))
+}
+
 export const tickerCard = {
   label: 'Ticker',
 
@@ -66,19 +85,7 @@ export const tickerCard = {
   },
 
   primary(g) {
-    return `<div class="pv-group__cell pv-group__cell--flush op-cell--list">
-        <ul class="ticker-msg-list">${tickerRowsHtml(migrateTickerMessages(g.data?.messages || []))}</ul>
-      </div>
-      <div class="pv-group__cell ticker-compose">
-        <label class="field op-field">
-          <span>New message</span>
-          <span class="ticker-compose__row">
-            <input type="text" data-local="ticker-new" placeholder="Type a message…" enterkeyhint="done" />
-            <button type="button" class="button button--primary ticker-compose__add" data-action="ticker-add">Add</button>
-          </span>
-        </label>
-        <p class="op-status">New messages start disabled — tick one to put it in the ticker.</p>
-      </div>`
+    return tickerMessagesHtml(g)
   },
 
   more(g) {
@@ -91,7 +98,7 @@ export const tickerCard = {
 
   update(card, g) {
     const d = g.data || {}
-    replaceHtmlKeepFocus(card.querySelector('.ticker-msg-list'), tickerRowsHtml(migrateTickerMessages(d.messages || [])))
+    updateTickerMessages(card, g)
     for (const [field, value] of [['ticker-speed', d.speed ?? 90], ['ticker-fontsize', d.fontSize ?? 30]]) {
       const input = card.querySelector(`[data-field="${field}"]`)
       if (input && document.activeElement !== input) {
@@ -237,15 +244,29 @@ function countdownStatus(g) {
   return ms > 0 ? `Ends in ${formatCountdown(ms, g.data?.format || 'mm:ss')}` : 'Finished'
 }
 
+/** Texts of the card design. */
+const COUNTDOWN_TEXTS = [
+  ['text', 'Text'],
+  ['label', 'Before the clock']
+]
+
 export const countdownCard = {
   label: 'Stream countdown',
   status: countdownStatus,
-  primary: () => `<div class="pv-group__cell op-grid op-grid--3">
+  shape: (g) => g.data?.design || 'plain',
+  primary: (g) => `<div class="pv-group__cell op-grid op-grid--3">
       ${numberFieldHtml('Minutes', 'cd-minutes', 15, { max: 999, local: true })}
       ${numberFieldHtml('Seconds', 'cd-seconds', 0, { max: 59, local: true })}
       <button type="button" class="button button--live" data-action="countdown-start">Start countdown</button>
-    </div>`,
-  update() {},
+    </div>${
+      g.data?.design === 'card'
+        ? `<div class="pv-group__cell op-grid op-grid--auto">${COUNTDOWN_TEXTS.map(([key, label]) => `<label class="field op-field"><span>${label}</span><input type="text" maxlength="60" data-field="${key}" value="${escapeHtml(g.data[key] || '')}" /></label>`).join('')}</div>`
+        : ''
+    }`,
+  update(card, g) {
+    for (const [key] of COUNTDOWN_TEXTS) setIfIdle(card, `[data-field="${key}"]`, g.data?.[key] || '')
+  },
+  field: (g, field, value) => patchData(g.id, { [field]: String(value ?? '').trim() }),
   // The shared tick refreshes the status line ("Ends in 4:59").
   // (keeps going a moment past the end so the line flips to "Finished").
   ticking: (g) => Boolean(g.data?.targetDateTime) && new Date(g.data.targetDateTime).getTime() > Date.now() - 2000,

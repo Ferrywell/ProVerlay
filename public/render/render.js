@@ -1,3 +1,5 @@
+import { withBrand } from '/public/shared/brand.js'
+import { isGroupHidden } from '/public/shared/groups.js'
 import {
   resolveBindText,
   buildPenaltyDots,
@@ -30,6 +32,13 @@ import {
 } from '/public/shared/hockey-utils.js'
 import { reconnectAfterServerDisconnect } from '/public/shared/reconnect.js'
 import { activeImage, imageItems, imageSize, imageVariant } from '/public/shared/image-list.js'
+import { programmeOf } from '/public/shared/programme.js'
+import { renderInfoBar, renderUpNext } from '/public/render/info-bar.js'
+import { renderCountdownCard, renderProgrammeBoard, renderResults, renderTitleCard, tickCountdownCard } from '/public/render/cards.js'
+import { leaveFullScreen, stopBackground } from '/public/render/full-screen.js'
+import { delayMs, deskGraphics } from '/public/shared/lower-third-desk.js'
+import { isFullScreen } from '/public/shared/full-screen.js'
+import { followResults, liveResult } from '/public/shared/results-client.js'
 import { leaveMotion, mountMotion, preloadMotion, stopMotion } from '/public/render/motion-player.js'
 import { graphicUsesLiveVariables, resolveGraphicVariables, variableContext } from '/public/shared/variables.js'
 
@@ -56,11 +65,21 @@ if (previewMode) {
       previewLayers = msg.layers || {}
       syncGraphics(lastGraphics)
     }
+    // Brand page: colours and files that are not saved yet
+    if (msg?.type === 'pv-preview-brand') {
+      previewBrand = msg.brand || null
+      if (lastState) applyState(lastState)
+    }
   })
 }
 
+/** The state as it came in, and a brand that is only shown here (preview). */
+let lastState = null
+let previewBrand = null
+
 function graphicShown(graphic) {
   if (previewMode) return previewLayers[graphic.id] !== false
+  if (isGroupHidden(lastVariableState, graphic)) return false
   if (isolateGraphicId) return Boolean(graphic.soloVisible)
   return Boolean(graphic.visible)
 }
@@ -168,6 +187,8 @@ function applyBrand(state) {
   brandName = textOf(brand.name).trim()
   document.documentElement.style.setProperty('--primary', colors.primary || '#007AFF')
   document.documentElement.style.setProperty('--secondary', colors.secondary || '#5856D6')
+  if (colors.secondary2) document.documentElement.style.setProperty('--secondary2', colors.secondary2)
+  else document.documentElement.style.removeProperty('--secondary2')
   document.documentElement.style.setProperty('--text', colors.text || '#1D1D1F')
   document.documentElement.style.setProperty('--background', colors.background || 'rgba(255,255,255,0.78)')
   document.documentElement.style.setProperty('--font-size', `${state.settings?.fontSize ?? 2.2}vmin`)
@@ -635,13 +656,39 @@ function startMotion(layer, graphic, options = {}) {
   })
 }
 
+/** Widgets that change in place: root element → how it is drawn. */
+const IN_PLACE = {
+  '.info-bar': renderInfoBar,
+  '.up-next': renderUpNext,
+  '.programme-board': renderProgrammeBoard,
+  '.countdown-card': renderCountdownCard,
+  '.results-card': renderResults,
+  '.title-card': renderTitleCard
+}
+const IN_PLACE_ROOTS = Object.keys(IN_PLACE).join(', ')
+
+const usesCountdownCard = (graphic) => graphic.type === 'streamCountdown' && graphic.data?.design === 'card'
+
+function updateInPlace(layer, graphic) {
+  const root = layer.querySelector(IN_PLACE_ROOTS)
+  IN_PLACE[`.${root.classList[0]}`](root, graphic, {
+    canvasWidth: projectCanvas(projectSettings).width,
+    color: cssColorValue,
+    assetUrl,
+    programme: programmeOf(lastVariableState),
+    live: liveResult(graphic.data),
+    animate: layer.dataset.skipEnter !== '1' && graphicTransition(graphic).in === 'auto'
+  })
+}
+
 function mountGraphicRuntime(layer, graphic) {
   const inner = layer.querySelector('.graphic')
   if (!inner) return
   if (graphic.type === 'customTicker') {
     mountCustomTicker(layer, graphic)
   }
-  if (graphic.type === 'streamCountdown') {
+  if (inner.querySelector(IN_PLACE_ROOTS)) updateInPlace(layer, graphic)
+  else if (graphic.type === 'streamCountdown') {
     tickCountdownGraphic(layer, graphic)
   }
   if (graphic.type === 'f1Timing') {
@@ -1230,6 +1277,8 @@ function mountF1Timing(layer, graphic) {
 
 function tickCountdownGraphic(layer, graphic) {
   const d = asObject(graphic.data)
+  const card = layer.querySelector('.countdown-card')
+  if (card) return tickCountdownCard(card, d)
   const node = layer.querySelector('[data-countdown-id] .countdown-time')
   if (!node) return
   const ms = msUntilTarget(d.targetDateTime)
@@ -1311,12 +1360,23 @@ function graphicHtml(graphic) {
       return `<p class="text">${escape(textOf(d.text))}</p>`
     case 'customTicker':
       return buildCustomTicker(d, graphic.id)
+    case 'results':
+      return '<div class="results-card full-screen"></div>'
+    case 'titleCard':
+      return '<div class="title-card full-screen"></div>'
+    case 'programmeBoard':
+      return '<div class="programme-board full-screen"></div>'
     case 'streamCountdown':
+      if (usesCountdownCard(graphic)) return '<div class="countdown-card"></div>'
       return buildStreamCountdown(d, graphic.id)
     case 'f1Timing':
       return buildF1Timing(d, graphic.id)
     case 'hockeyScorebug':
       return buildHockeyScorebug(d, graphic.id)
+    case 'infoBar':
+      return '<div class="info-bar"></div>'
+    case 'upNext':
+      return '<div class="up-next"></div>'
     case 'motion':
       return '<div class="motion-root"></div>'
     case 'clock':
@@ -1399,13 +1459,20 @@ function loadImage(url) {
 async function preloadImagesForState(state) {
   const urgent = []
   for (const g of asArray(state?.graphics)) {
-    if (!g || g.type !== 'image') continue
+    if (!g) continue
+    // A logo is decoded before its widget fades in
+    if (typeof g.data?.logo === 'string' && g.data.logo && (g.type === 'programmeBoard' || usesCountdownCard(g))) {
+      const pending = loadImage(assetUrl(g.data.logo))
+      if (canRenderGraphic(g)) urgent.push(pending)
+    }
+    if (g.type !== 'image') continue
     for (const img of imageItems(g.data).slice(0, 100)) {
       const pending = loadImage(assetUrl(img.src))
       if (img.id === g.data?.activeImageId && canRenderGraphic(g)) urgent.push(pending)
     }
   }
-  for (const g of asArray(state?.graphics)) {
+  const sides = (g) => (g?.type === 'lowerThirds' ? ['left', 'right'].map((side) => ({ ...g, type: 'motion', data: g.data?.[side] })) : [g])
+  for (const g of asArray(state?.graphics).flatMap(sides)) {
     if (g?.type !== 'motion' || !g.data?.src) continue
     const pending = preloadMotion(assetUrl(g.data.src))
     if (canRenderGraphic(g)) urgent.push(pending)
@@ -1466,6 +1533,13 @@ function updateLayerContent(layer, graphic) {
     updateImageLayer(inner, graphic, tr)
     return
   }
+  const drawn = inner.querySelector(IN_PLACE_ROOTS)
+  if (drawn && drawn.matches('.countdown-card') === usesCountdownCard(graphic)) {
+    applyLayerPosition(layer, graphic)
+    rememberTransition(layer, graphic)
+    updateInPlace(layer, graphic)
+    return
+  }
   if (graphic.type === 'motion' && inner.querySelector('.motion-root')) {
     rememberTransition(layer, graphic)
     startMotion(layer, graphic)
@@ -1493,7 +1567,8 @@ function layerPositionClass(graphic) {
       graphic.type === 'customScoreboard' ||
       graphic.type === 'composedScore') &&
     matchHasDesign(graphic.data)
-  if (usesStage || graphic.type === 'motion') return 'graphic-layer graphic-layer--stage'
+  if (usesStage || graphic.type === 'motion' || graphic.type === 'infoBar') return 'graphic-layer graphic-layer--stage'
+  if (isFullScreen(graphic)) return 'graphic-layer graphic-layer--stage graphic-layer--full'
   if (graphic.type === 'image') {
     const variant = imageVariant(graphic.data)
     if (variant === 'fullScreen') return 'graphic-layer graphic-layer--stage'
@@ -1508,7 +1583,7 @@ function layerPositionClass(graphic) {
 // her-toepassen op bestaande lagen, niet alleen bij aanmaak.
 function applyLayerPosition(layer, graphic) {
   layer.className = layerPositionClass(graphic)
-  const freePlacement = graphic.type !== 'image' || imageVariant(graphic.data) === 'free'
+  const freePlacement = !isFullScreen(graphic) && (graphic.type !== 'image' || imageVariant(graphic.data) === 'free')
   if (graphic.position === 'custom' && freePlacement) {
     const p = asObject(asObject(graphic.data).placementFree)
     layer.style.left = `${Number(p.x) || 50}%`
@@ -1540,6 +1615,8 @@ function renderGraphic(graphic) {
       inner.querySelector('.quiz-board')?.classList.add('is-entering')
     } else if (graphic.type === 'f1Timing') {
       // Rijen animeren individueel met stagger (zie updateF1Tower)
+    } else if (isFullScreen(graphic)) {
+      // The background plays its own entrance (see full-screen.js)
     } else if (graphic.type === 'motion') {
       // The After Effects entrance plays (see motion-player.js)
     } else if (graphic.type === 'hockeyScorebug') {
@@ -1624,6 +1701,7 @@ function sendDebugHello() {
     obsVersion: window.obsstudio?.pluginVersion || '',
     width: window.innerWidth,
     height: window.innerHeight,
+    preview: previewMode || urlParams.get('previewWindow') === '1',
     filter: urlParams.get('graphic') || ''
   })
 }
@@ -1664,6 +1742,78 @@ function canRenderGraphic(graphic) {
   return true
 }
 
+/**
+ * An info bar makes way for the widgets in its `yieldTo`: the bar fades out
+ * first, then the other widget comes in; the bar returns when that one is gone.
+ * finish() in scheduleLayerRemoval calls resyncGraphics for the next step.
+ */
+function makeWay(visible, graphics) {
+  if (previewMode) return visible
+  const held = new Set()
+  for (const bar of visible) {
+    const yieldTo = bar.type === 'infoBar' ? asArray(asObject(bar.data).yieldTo) : []
+    if (!yieldTo.length) continue
+    if (isolateGraphicId) {
+      if (graphics.some((g) => yieldTo.includes(g.id) && (g.visible || g.soloVisible) && !isGroupHidden(lastVariableState, g))) held.add(bar.id)
+      continue
+    }
+    const coming = visible.filter((g) => g !== bar && yieldTo.includes(g.owner || g.id))
+    if (coming.length || yieldTo.some((id) => id !== bar.id && (layers.has(id) || sideLayers(id).some((side) => layers.has(side))))) held.add(bar.id)
+    if (layers.has(bar.id)) for (const g of coming) if (!layers.has(g.id)) held.add(g.id)
+  }
+  return held.size ? visible.filter((g) => !held.has(g.id)) : visible
+}
+
+/**
+ * A new `data.take` on a graphic that is on air (lower thirds desk): the old
+ * one plays its exit first; finish() in scheduleLayerRemoval brings the new one.
+ */
+const swapping = new Set()
+function waitForSwap(visible) {
+  return visible.filter((g) => {
+    const layer = layers.get(g.id)
+    if (!layer) swapping.delete(g.id)
+    else if (!removalTimers.has(g.id) && layer.dataset.take !== textOf(g.data?.take)) swapping.add(g.id)
+    return !swapping.has(g.id)
+  })
+}
+
+const sideLayers = (id) => [`${id}:left`, `${id}:right`]
+const isUp = (id) => layers.has(id) && !removalTimers.has(id)
+const rightLeftAt = new Map() // lower thirds widget → when its right side started to go
+
+/**
+ * Lower thirds that come or go together: the right one comes in a few frames
+ * after the left one, and goes out a few frames before it. `staying` holds the
+ * left layers that wait for their turn to go.
+ */
+function stagger(visible, graphics) {
+  const late = new Set()
+  const staying = new Set()
+  const now = performance.now()
+  for (const g of graphics) {
+    const wait = g.type === 'lowerThirds' ? delayMs(g.data) : 0
+    if (!wait) continue
+    const [left, right] = sideLayers(g.id)
+    const wants = (id) => visible.some((v) => v.id === id)
+    let rest = 0
+    if (wants(left) && wants(right) && !layers.has(right)) {
+      rest = wait - (isUp(left) ? now - Number(layers.get(left).dataset.since) : 0)
+      if (rest > 0) late.add(right)
+    } else if (!wants(left) && isUp(left)) {
+      if (!wants(right) && isUp(right)) rightLeftAt.set(g.id, now)
+      rest = wait - (now - (rightLeftAt.get(g.id) ?? -Infinity))
+      if (rest > 0) staying.add(left)
+    }
+    if (rest > 0) setTimeout(resyncGraphics, rest + 1)
+  }
+  return { visible: visible.filter((v) => !late.has(v.id)), staying }
+}
+
+function resyncGraphics() {
+  if (lastVariableState) syncGraphics(withVariables(lastVariableState, lastVariableState.graphics))
+}
+
 function syncGraphics(rawGraphics) {
   const graphics = asArray(rawGraphics).filter(isGraphicRecord)
   lastGraphics = graphics
@@ -1671,7 +1821,9 @@ function syncGraphics(rawGraphics) {
   if (isolateGraphicId) {
     list = graphics.filter((g) => g.id === isolateGraphicId)
   }
-  const visible = list.filter((g) => guardGraphic(g, 'visibility check', () => canRenderGraphic(g), false))
+  const renderable = list.filter((g) => guardGraphic(g, 'visibility check', () => canRenderGraphic(g), false))
+  const drawn = renderable.flatMap((g) => (g.type === 'lowerThirds' ? deskGraphics(g) : [g]))
+  const { visible, staying } = stagger(makeWay(waitForSwap(drawn), graphics), graphics)
   const nextIds = new Set(visible.map((g) => g.id))
 
   // Forget state of graphics that no longer exist at all (deleted widgets)
@@ -1683,13 +1835,15 @@ function syncGraphics(rawGraphics) {
     if (!nextIds.has(id)) {
       // Uit-animatie loopt al: niet opnieuw triggeren (zou de animatie
       // herstarten en zichtbaar haperen) en de bestaande timer laten staan.
-      if (removalTimers.has(id)) continue
+      if (removalTimers.has(id) || staying.has(id)) continue
+      if (staysUnderNext(id, layer, visible)) continue
       guardGraphic({ id, type: layer.dataset.type }, 'exit animation', () => scheduleLayerRemoval(id, layer))
     }
   }
 
   for (const graphic of visible) {
     guardGraphic(graphic, 'render', () => {
+      forgetUnderNext(graphic.id)
       upsertLayer(graphic)
       clearGraphicError(graphic.id)
     })
@@ -1698,11 +1852,38 @@ function syncGraphics(rawGraphics) {
   updateEmptyHint(visible.length, graphics)
 }
 
+/**
+ * One full screen graphic after the other: the old one stays, complete, under
+ * the entrance of the new one and is removed when that covers the picture.
+ */
+const underNext = new Map() // graphic id → fallback timer
+function staysUnderNext(id, layer, visible) {
+  const next = layer.querySelector('.full-screen') && (layer.dataset.trOut || 'auto') === 'auto' &&
+    visible.some((g) => g.id !== id && isFullScreen(g) && asObject(g.data).background && (underNext.has(id) || !layers.has(g.id)))
+  if (!next) forgetUnderNext(id)
+  else if (!underNext.has(id)) underNext.set(id, setTimeout(() => dropUnderNext(id), 6000))
+  return Boolean(next)
+}
+function forgetUnderNext(id) {
+  clearTimeout(underNext.get(id))
+  underNext.delete(id)
+}
+function dropUnderNext(id) {
+  forgetUnderNext(id)
+  removeLayerNow(id, layers.get(id))
+  resyncGraphics()
+}
+stage.addEventListener('covered', (event) => {
+  const since = Number(event.target.closest('.graphic-layer')?.dataset.since)
+  for (const id of [...underNext.keys()]) if (Number(layers.get(id)?.dataset.since) < since) dropUnderNext(id)
+})
+
 function removeLayerNow(id, layer) {
   stopCustomTicker(id)
   stopMotion(id)
   if (layer) {
     clearTimers(layer)
+    stopBackground(layer)
     layer.remove()
   }
   layers.delete(id)
@@ -1723,12 +1904,18 @@ function scheduleLayerRemoval(id, layer) {
     removalTimers.delete(id)
     skipEnterAnimation.delete(id)
     removeLayerNow(id, layer)
+    if (swapping.has(id)) return resyncGraphics()
+    // An info bar, or the widget it made way for, may be waiting for this one
+    if (lastGraphics.some((g) => g.type === 'infoBar' && asArray(g.data?.yieldTo).length)) resyncGraphics()
   }
   removalTimers.set(id, setTimeout(finish, TRANSITION_DEFAULT_MS * 4))
   const f1Tower = layer.querySelector('.f1-tower')
   const motionExit = out === 'auto' ? leaveMotion(id) : 0
+  const fullScreen = out === 'auto' && layer.querySelector('.full-screen')
   if (motionExit) {
     wait = motionExit
+  } else if (fullScreen) {
+    wait = leaveFullScreen(fullScreen)
   } else if (out === 'auto' && f1Tower) {
     wait = animateF1TowerOut(f1Tower)
   } else if (out === 'auto') {
@@ -1771,6 +1958,8 @@ function upsertLayer(graphic) {
     throw err
   }
   layer.dataset.type = String(graphic.type || '')
+  layer.dataset.take = textOf(graphic.data?.take)
+  layer.dataset.since = String(performance.now())
   stage.appendChild(layer)
   layers.set(graphic.id, layer)
 }
@@ -1949,8 +2138,11 @@ function refreshLiveVariables() {
   }
 }
 
-async function applyState(state) {
-  if (!state || typeof state !== 'object') return
+async function applyState(received) {
+  if (!received || typeof received !== 'object') return
+  lastState = received
+  const brand = previewBrand || received.brand
+  const state = { ...received, brand, graphics: asArray(received.graphics).map((g) => (isGraphicRecord(g) ? withBrand(brand, g) : g)) }
   try {
     applyServerTimeFromState(state)
     applyCanvas(state)
@@ -1992,6 +2184,13 @@ window.addEventListener('resize', () => {
   helloResizeTimer = setTimeout(sendDebugHello, 500)
 })
 socket.on('stateChanged', applyState)
+followResults(socket, () => {
+  for (const graphic of cachedGraphics) {
+    const layer = layers.get(graphic.id)
+    if (graphic.type !== 'results' || !layer?.querySelector('.results-card')) continue
+    guardGraphic(graphic, 'live results', () => updateInPlace(layer, graphic))
+  }
+})
 socket.on('f1TimingUpdate', (payload) => {
   if (!payload?.graphicId) return
   f1Live.set(payload.graphicId, payload)

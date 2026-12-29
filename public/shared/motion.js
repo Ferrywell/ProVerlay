@@ -194,8 +194,8 @@ function stretchShapes(items, factor) {
 
 /**
  * Widen the boxes to fit the text. After Effects boxes have a fixed width; the
- * template says which layers stretch, which ones stay put on the left and up
- * to which width. Text that still does not fit is made smaller.
+ * template says which layers stretch, which ones stay put on the left (or, with
+ * `side: 'right'` and right-aligned text, on the right) and up to which width. Text that still does not fit is made smaller.
  */
 function growToText(json, measure) {
   const grow = json.proverlay?.grow
@@ -204,6 +204,7 @@ function growToText(json, measure) {
   const max = Math.max(width, Number(grow.max) || width)
   const padding = Number(grow.padding) || 0
   if (!(width > 0)) return
+  const side = grow.side === 'right' ? -1 : 1
   const named = (names) => json.layers.filter((l) => asArray(names).includes(l.nm))
 
   const texts = named(grow.texts)
@@ -211,20 +212,20 @@ function growToText(json, measure) {
     .map((layer) => {
       const style = textStyle(layer)
       const scale = (Number(restValue(layer.ks?.s)[0]) || 100) / 100
-      const left = (Number(restValue(layer.ks?.p)[0]) || 0) + width / 2
-      return { style, left, size: measure(style, json.fonts?.list) * scale }
+      const edge = side * (Number(restValue(layer.ks?.p)[0]) || 0) + width / 2
+      return { style, edge, size: measure(style, json.fonts?.list) * scale }
     })
-  const needed = Math.max(width, ...texts.map((t) => t.left + t.size + padding))
+  const needed = Math.max(width, ...texts.map((t) => t.edge + t.size + padding))
   const target = Math.min(max, needed)
   for (const t of texts) {
-    const room = target - padding - t.left
+    const room = target - padding - t.edge
     if (t.size > room && room > 0) t.style.s *= room / t.size
   }
   const delta = target - width
   if (delta <= 0) return
   named(grow.stretch).forEach((l) => stretchShapes(l.shapes, target / width))
-  named(grow.shift).forEach((l) => moveLayer(l, -delta / 2, 0))
-  named([grow.anchor]).forEach((l) => moveLayer(l, delta / 2, 0))
+  named(grow.shift).forEach((l) => moveLayer(l, (-side * delta) / 2, 0))
+  named([grow.anchor]).forEach((l) => moveLayer(l, (side * delta) / 2, 0))
 }
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v)

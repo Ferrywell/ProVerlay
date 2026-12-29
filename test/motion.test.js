@@ -104,6 +104,19 @@ test('motion: boxes grow with the text from the left edge, then the text shrinks
   assert.ok(layer(huge, 'Name').t.d.k[0].s.s < 40)
 })
 
+test('motion: with side "right" the right edge and the text stay put', () => {
+  const design = template()
+  design.proverlay.grow.side = 'right'
+  const name = layer(design, 'Name')
+  name.ks.p.k[0] *= -1 // 10 px in from the right
+  const at = layer(design, 'Anchor').ks.p.k[0]
+  const long = applyMotion(design, {}, { measure: (s) => (300 * s.s) / 40 })
+  const width = layer(long, 'Box').shapes[0].s.k[1].s[0]
+  assert.ok(Math.abs(width - 330) < 1e-6)
+  assert.equal(layer(long, 'Anchor').ks.p.k[0] + width / 2, at + 100, 'right edge')
+  assert.equal(layer(long, 'Anchor').ks.p.k[0] + layer(long, 'Name').ks.p.k[0], at + name.ks.p.k[0], 'text')
+})
+
 test('motion: upload check, widget and validation in the API', async () => {
   const srv = await startTestServer()
   try {

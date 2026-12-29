@@ -18,6 +18,12 @@ export const TYPE_LABELS = {
   message: 'Message',
   image: 'Image',
   motion: 'Motion',
+  infoBar: 'Info bar',
+  upNext: 'Up next',
+  programmeBoard: 'Programme board',
+  results: 'Results',
+  titleCard: 'Title card',
+  lowerThirds: 'Lower thirds',
   f1Timing: 'F1 timing tower',
 }
 
@@ -109,7 +115,9 @@ export function buildVarKeys(state) {
  * visibility changes do not alter the signature.
  */
 export function graphicsSignature(state) {
-  return JSON.stringify(
+  return JSON.stringify([
+    groupsOf(state).map((group) => [group.id, group.name || '', usedGroups(state).some((used) => used.id === group.id)]),
+    Boolean(state?.programme?.items?.length),
     graphicsOf(state).map((g) => {
       const item = [g.id, g.type, g.name || '']
       const data = g.data || {}
@@ -121,10 +129,12 @@ export function graphicsSignature(state) {
         item.push(tickerMessages(data).map((m) => [m.id, m.text]))
       } else if (g.type === 'image') {
         item.push(imageItems(g).map((img) => [img.id, img.name || img.src || '']))
+      } else if (g.type === 'lowerThirds') {
+        item.push(deskPeople(g).map((p) => [p.id, p.name || '']))
       }
       return item
     }),
-  )
+  ])
 }
 
 /* ---------------------------------------------------------------- clocks */
@@ -413,4 +423,98 @@ export function tickerMessageChoices(state) {
 export function truncate(text, max) {
   const value = String(text ?? '')
   return value.length > max ? `${value.slice(0, max - 1)}…` : value
+}
+
+/* -------------------------------------------- lower thirds (left and right) */
+
+export const DESK_SIDES = [
+  { id: 'left', label: 'Left' },
+  { id: 'right', label: 'Right' },
+]
+
+export function deskPeople(graphic) {
+  return (Array.isArray(graphic?.data?.people) ? graphic.data.people : []).filter((p) => p && p.id)
+}
+
+/** One side: on air or not, who is ready, who is in the picture (as public/shared/lower-third-desk.js). */
+export function deskSide(graphic, side) {
+  const s = graphic?.data?.[side] || {}
+  const onAir = Boolean(graphic?.visible && s.on)
+  const ready = deskPeople(graphic).find((p) => p.id === s.personId) || null
+  return { onAir, ready, liveId: onAir ? s.liveId || '' : '', swap: onAir && Boolean(ready) && s.personId !== s.liveId }
+}
+
+export function personChoices(state) {
+  const choices = []
+  for (const g of graphicsOf(state)) {
+    if (g.type !== 'lowerThirds') continue
+    for (const p of deskPeople(g)) choices.push({ id: joinRef(g.id, p.id), label: `${graphicLabel(g)}: ${p.name || p.id}` })
+  }
+  return choices.length ? choices : [{ id: '', label: 'No people in the active project' }]
+}
+
+/* ------------------------------------------------------- groups and clear */
+
+/** As public/shared/groups.js: a project without `groups` has one, DSK. */
+export function groupsOf(state) {
+  const list = Array.isArray(state?.groups) ? state.groups : [{ id: 'dsk', name: 'DSK', hidden: false, keep: true }]
+  return list.filter((g) => g && typeof g.id === 'string' && g.id)
+}
+
+export function findGroup(state, id) {
+  return groupsOf(state).find((g) => g.id === id)
+}
+
+/** On air and not in a hidden group. */
+export function inPicture(state, graphic) {
+  return Boolean(graphic?.visible) && !findGroup(state, graphic.group)?.hidden
+}
+
+/** Only groups with widgets get buttons. */
+export function usedGroups(state) {
+  return groupsOf(state).filter((group) => graphicsOf(state).some((g) => g.group === group.id))
+}
+
+/* -------------------------------------------------------------- info bar */
+
+export const INFO_BAR_PANELS = [
+  { id: 'none', label: 'Bar only' },
+  { id: 'message', label: 'Viewer message' },
+  { id: 'next', label: 'Up next' },
+]
+
+export function infoBarPanel(graphic) {
+  const panel = graphic?.data?.panel
+  return INFO_BAR_PANELS.some((p) => p.id === panel) ? panel : 'none'
+}
+
+/* ------------------------------------------------------------- programme */
+
+function programmeItems(state, nowMs) {
+  const items = Array.isArray(state?.programme?.items) ? state.programme.items : []
+  return items
+    .filter((it) => it && it.enabled !== false && /^\d{2}:\d{2}(:\d{2})?$/.test(it.time))
+    .map((it) => {
+      const [h, m, s = 0] = it.time.split(':').map(Number)
+      return { ...it, startMs: new Date(nowMs).setHours(h, m, s, 0) }
+    })
+    .sort((a, b) => a.startMs - b.startMs)
+}
+
+/** The item on the "up next" graphics (as nextItem in public/shared/programme.js). */
+export function programmeNext(state, nowMs = Date.now()) {
+  const items = programmeItems(state, nowMs)
+  const started = items.filter((it) => it.startMs <= nowMs).at(-1)
+  const holdMs = (Number(state?.programme?.nowSeconds) || 60) * 1000
+  if (started && nowMs < started.startMs + holdMs) return started
+  return items.find((it) => it.startMs > nowMs) || null
+}
+
+/** The item that should have started, and the minutes that put it in the future again (lateItem in programme.js). */
+export function programmeLate(state, nowMs = Date.now()) {
+  const item = programmeItems(state, nowMs)
+    .filter((it) => it.startMs <= nowMs)
+    .at(-1)
+  if (!item || item.started || nowMs - item.startMs > 30 * 60000) return null
+  return { item, minutes: (Math.floor((nowMs - item.startMs) / 300000) + 1) * 5 }
 }

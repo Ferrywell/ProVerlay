@@ -8,6 +8,23 @@
 import nodePath from 'path'
 import { isTrustedHostname } from './netSecurity.js'
 import { IMAGE_FILE_RE, MAX_IMAGES } from '../public/shared/image-list.js'
+import { UP_NEXT_COLORS, UP_NEXT_SCALE } from '../public/shared/up-next.js'
+import {
+  RESULTS_COLORS,
+  RESULTS_COUNT,
+  RESULTS_EVENT_RE,
+  RESULTS_LANGUAGES,
+  RESULTS_LIST_RE,
+  RESULTS_SCALE,
+  RESULTS_SOURCES,
+  RESULTS_STATUS
+} from '../public/shared/results.js'
+import { BRAND_COLORS, BRAND_FILES } from '../public/shared/brand.js'
+import { BACKGROUND_FIELDS, BRAND, FULL_SCREEN_TYPES, TITLE_COLORS, TITLE_SCALE, VIDEO_FILE_RE } from '../public/shared/full-screen.js'
+import { DESK_DELAY, SIDE_IDS } from '../public/shared/lower-third-desk.js'
+import { BOARD_COLORS, BOARD_COUNT, BOARD_SCALE, BOARD_SHOW } from '../public/shared/programme-board.js'
+import { COUNTDOWN_CARD_COLORS, COUNTDOWN_CARD_SCALE, COUNTDOWN_DESIGNS, COUNTDOWN_LINE_MINUTES } from '../public/shared/countdown-card.js'
+import { INFO_BAR_COLORS, INFO_BAR_PANELS } from '../public/shared/info-bar.js'
 import { MOTION_FILE_RE } from '../public/shared/motion.js'
 
 export class HttpError extends Error {
@@ -113,6 +130,7 @@ const GRAPHIC_FIELD_TYPES = {
   visible: 'boolean',
   soloVisible: 'boolean',
   operator: 'boolean',
+  group: 'string',
   transition: 'object',
   data: 'object'
 }
@@ -170,6 +188,140 @@ function validateMotionData(data, where = 'data') {
   }
 }
 
+/** Checks on a (partial) lower thirds data payload. */
+function validateLowerThirdsData(data, where) {
+  expectType(data.people, 'array', `${where}.people`)
+  if (data.people?.some((p) => !isPlainObject(p) || typeof p.id !== 'string' || typeof p.name !== 'string')) {
+    throw badRequest(`${where}.people: expected { id, name, role }`)
+  }
+  validateTexts(data, ['font'], where)
+  expectType(data.roleCaps, 'boolean', `${where}.roleCaps`)
+  validateRanges(data, { delay: DESK_DELAY }, where)
+  for (const side of SIDE_IDS) {
+    if (data[side] === undefined) continue
+    expectType(data[side], 'object', `${where}.${side}`)
+    validateMotionData({ src: data[side].src }, `${where}.${side}`)
+    expectType(data[side].layers, 'array', `${where}.${side}.layers`)
+  }
+}
+
+const INFO_BAR_TEXTS = ['time', 'date', 'topic', 'separator', 'message']
+
+/** Checks on a (partial) info bar data payload. */
+function validateInfoBarData(data, where = 'data') {
+  if (data.panel !== undefined && !Object.hasOwn(INFO_BAR_PANELS, data.panel)) {
+    throw badRequest(`${where}.panel: expected one of ${Object.keys(INFO_BAR_PANELS).join(', ')}`)
+  }
+  for (const key of INFO_BAR_TEXTS) {
+    expectType(data[key], 'string', `${where}.${key}`)
+    if (data[key]?.length > 1000) throw badRequest(`${where}.${key}: at most 1000 characters`)
+  }
+  expectType(data.messages, 'array', `${where}.messages`)
+  if (data.messages?.length > 200 || data.messages?.some((m) => String(m?.text ?? m ?? '').length > 1000)) {
+    throw badRequest(`${where}.messages: expected at most 200 texts of 1000 characters`)
+  }
+  for (const [key, max] of [['speed', 1000], ['crossfadeMs', 5000]]) {
+    expectType(data[key], 'number', `${where}.${key}`)
+    if (data[key] < 0 || data[key] > max) throw badRequest(`${where}.${key}: expected 0 to ${max}`)
+  }
+  expectType(data.yieldTo, 'array', `${where}.yieldTo`)
+  if (data.yieldTo?.length > 200 || data.yieldTo?.some((id) => typeof id !== 'string')) {
+    throw badRequest(`${where}.yieldTo: expected a list of widget ids`)
+  }
+  expectType(data.uppercase, 'boolean', `${where}.uppercase`)
+  validateColors(data.colors, INFO_BAR_COLORS, `${where}.colors`)
+}
+
+function validateColors(colors, known, where) {
+  expectType(colors, 'object', where)
+  for (const [key, value] of Object.entries(colors || {})) {
+    if (!Object.hasOwn(known, key)) throw badRequest(`${where}: unknown color "${key}"`)
+    expectType(value, 'string', `${where}.${key}`)
+  }
+}
+
+/** Checks on a (partial) Up next data payload. */
+function validateUpNextData(data, where = 'data') {
+  validateRanges(data, { scale: UP_NEXT_SCALE, crossfadeMs: { min: 0, max: 5000 } }, where)
+  validateColors(data.colors, UP_NEXT_COLORS, `${where}.colors`)
+}
+
+function validateRanges(data, ranges, where) {
+  for (const [key, { min, max }] of Object.entries(ranges)) {
+    expectType(data[key], 'number', `${where}.${key}`)
+    if (data[key] < min || data[key] > max) throw badRequest(`${where}.${key}: expected ${min} to ${max}`)
+  }
+}
+
+function validateChoice(value, choices, where) {
+  if (value !== undefined && !Object.hasOwn(choices, value)) throw badRequest(`${where}: expected one of ${Object.keys(choices).join(', ')}`)
+}
+
+function validateTexts(data, keys, where) {
+  for (const key of keys) {
+    expectType(data[key], 'string', `${where}.${key}`)
+    if (data[key]?.length > 200) throw badRequest(`${where}.${key}: at most 200 characters`)
+  }
+}
+
+/** Checks on a (partial) programme board data payload. */
+function validateProgrammeBoardData(data, where = 'data') {
+  validateChoice(data.show, BOARD_SHOW, `${where}.show`)
+  validateTexts(data, ['title'], where)
+  validateRanges(data, { scale: BOARD_SCALE, count: BOARD_COUNT }, where)
+  if (data.logo && data.logo !== BRAND) cleanImageSrc(data.logo, `${where}.logo`)
+  validateColors(data.colors, BOARD_COLORS, `${where}.colors`)
+}
+
+/** Checks on a (partial) results data payload. */
+function validateResultsData(data, where = 'data') {
+  validateChoice(data.source, RESULTS_SOURCES, `${where}.source`)
+  validateChoice(data.status, RESULTS_STATUS, `${where}.status`)
+  validateChoice(data.language, RESULTS_LANGUAGES, `${where}.language`)
+  validateTexts(data, ['event', 'list'], where)
+  if (data.event && !RESULTS_EVENT_RE.test(data.event)) throw badRequest(`${where}.event: expected an ISU event id such as 2027_NED_0002`)
+  if (data.list && !RESULTS_LIST_RE.test(data.list)) throw badRequest(`${where}.list: expected competition:<number> or standings:<name>`)
+  validateRanges(data, { scale: RESULTS_SCALE, count: RESULTS_COUNT }, where)
+  validateColors(data.colors, RESULTS_COLORS, `${where}.colors`)
+  expectType(data.manual, 'object', `${where}.manual`)
+  if (!data.manual) return
+  validateTexts(data.manual, ['title', 'sub', 'label'], `${where}.manual`)
+  expectType(data.manual.rows, 'object', `${where}.manual.rows`)
+  for (const [n, row] of Object.entries(data.manual.rows || {})) {
+    if (!/^([1-9]|10)$/.test(n)) throw badRequest(`${where}.manual.rows: expected rows 1 to ${RESULTS_COUNT.max}`)
+    if (!isPlainObject(row)) throw badRequest(`${where}.manual.rows.${n}: expected an object`)
+    validateTexts(row, ['name', 'country', 'value'], `${where}.manual.rows.${n}`)
+  }
+}
+
+/** Background clips of a full screen graphic: WebM files in the project assets. */
+function validateBackground(data, where) {
+  for (const key of Object.keys(BACKGROUND_FIELDS)) {
+    const src = data[key]
+    if (src === undefined || src === '' || src === BRAND) continue
+    if (typeof src !== 'string' || nodePath.basename(src) !== src || src.startsWith('.') || !VIDEO_FILE_RE.test(src)) {
+      throw badRequest(`${where}.${key}: expected a .webm file name from the project assets`)
+    }
+  }
+}
+
+/** Checks on a (partial) title card data payload. */
+function validateTitleCardData(data, where = 'data') {
+  validateTexts(data, ['title', 'font'], where)
+  expectType(data.uppercase, 'boolean', `${where}.uppercase`)
+  validateRanges(data, { scale: TITLE_SCALE }, where)
+  validateColors(data.colors, TITLE_COLORS, `${where}.colors`)
+}
+
+/** Checks on the card design in a (partial) stream countdown data payload. */
+function validateCountdownData(data, where = 'data') {
+  validateChoice(data.design, COUNTDOWN_DESIGNS, `${where}.design`)
+  validateTexts(data, ['text', 'label'], where)
+  validateRanges(data, { scale: COUNTDOWN_CARD_SCALE, lineMinutes: COUNTDOWN_LINE_MINUTES }, where)
+  if (data.logo && data.logo !== BRAND) cleanImageSrc(data.logo, `${where}.logo`)
+  validateColors(data.colors, COUNTDOWN_CARD_COLORS, `${where}.colors`)
+}
+
 /** Type-specific checks on a (partial) graphic.data payload. */
 function validateGraphicData(type, data, path = 'data') {
   if (!isPlainObject(data)) return
@@ -188,6 +340,14 @@ function validateGraphicData(type, data, path = 'data') {
   if (type === 'quizShow') expectType(data.questions, 'array', `${path}.questions`)
   if (type === 'image') validateImageData(data, path)
   if (type === 'motion') validateMotionData(data, path)
+  if (type === 'lowerThirds') validateLowerThirdsData(data, path)
+  if (type === 'infoBar') validateInfoBarData(data, path)
+  if (type === 'upNext') validateUpNextData(data, path)
+  if (type === 'programmeBoard') validateProgrammeBoardData(data, path)
+  if (type === 'results') validateResultsData(data, path)
+  if (type === 'titleCard') validateTitleCardData(data, path)
+  if (FULL_SCREEN_TYPES.includes(type)) validateBackground(data, path)
+  if (type === 'streamCountdown') validateCountdownData(data, path)
   if (type === 'f1Timing') {
     expectType(data.drivers, 'array', `${path}.drivers`)
     expectType(data.multiviewer, 'object', `${path}.multiviewer`)
@@ -248,11 +408,12 @@ const STATE_KEY_TYPES = {
 /** Runtime-only fields that clients may echo back; they are never stored. */
 const META_KEYS = new Set(['projectId', 'projectName', 'customCssVersion', 'experimental', 'serverNow'])
 /**
- * Managed through /api/data-sources only (a linked file path or an allowed
- * host must not be settable by any client on the network). Ignored in a
+ * Managed through /api/data-sources (a linked file path or an allowed host
+ * must not be settable by any client on the network), /api/programme and /api/groups only.
+ * Ignored in a
  * PATCH /api/state body, so clients that echo the whole state keep working.
  */
-const SERVER_MANAGED_KEYS = new Set(['dataSources', 'dataSettings', 'variableSource', 'sourceVariables'])
+const SERVER_MANAGED_KEYS = new Set(['dataSources', 'dataSettings', 'variableSource', 'sourceVariables', 'programme', 'groups'])
 
 /**
  * Validate and normalise a PATCH /api/state body. Returns the patch that
@@ -293,6 +454,18 @@ export function normalizeStatePatch(body, { knownTypes } = {}) {
       patch.variables[k] = String(v ?? '').slice(0, 2000)
     }
   }
+  if (patch.brand?.files !== undefined) {
+    expectType(patch.brand.files, 'object', 'brand.files')
+    for (const [key, file] of Object.entries(patch.brand.files)) {
+      if (!Object.hasOwn(BRAND_FILES, key)) throw badRequest(`brand.files: unknown file "${key}"`)
+      if (file === '') continue
+      const right = key.startsWith('background') ? VIDEO_FILE_RE : IMAGE_FILE_RE
+      if (typeof file !== 'string' || nodePath.basename(file) !== file || file.startsWith('.') || !right.test(file)) {
+        throw badRequest(`brand.files.${key}: expected a ${key.startsWith('background') ? '.webm' : 'picture'} file name from the project assets`)
+      }
+    }
+  }
+  for (const key of Object.keys(BRAND_COLORS)) expectType(patch.brand?.colors?.[key], 'string', `brand.colors.${key}`)
   if (patch.settings) {
     for (const k of ['canvasWidth', 'canvasHeight']) {
       const v = patch.settings[k]
@@ -328,11 +501,12 @@ export function validateProjectState(data) {
   if (out.graphics === undefined) out.graphics = []
   if (!Array.isArray(out.graphics)) throw badRequest('project.json: graphics must be an array')
   out.graphics.forEach((g, i) => validateGraphic(g, `graphics[${i}]`, { strictFields: false }))
-  for (const key of ['client', 'brand', 'settings', 'variables', 'sourceVariables', 'dataSettings']) {
+  for (const key of ['client', 'brand', 'settings', 'variables', 'sourceVariables', 'dataSettings', 'programme']) {
     if (out[key] !== undefined && out[key] !== null && !isPlainObject(out[key])) {
       throw badRequest(`project.json: ${key} must be an object`)
     }
   }
+  if (out.groups !== undefined && !Array.isArray(out.groups)) throw badRequest('project.json: groups must be an array')
   if (out.dataSources !== undefined && !Array.isArray(out.dataSources)) {
     throw badRequest('project.json: dataSources must be an array')
   }

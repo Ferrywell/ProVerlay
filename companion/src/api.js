@@ -111,6 +111,35 @@ export class ProVerlayApi {
     return this.request('POST', `/api/graphics/${enc(id)}/entries/${enc(entryId)}/show`, {})
   }
 
+  /** Lower thirds widget: { on: ['left'], off: ['right'] }, in one step. */
+  takeSides(id, body) {
+    return this.request('POST', `/api/graphics/${enc(id)}/lower-thirds/take`, body)
+  }
+
+  /** Lower thirds widget: { left?: personId, right?: personId } ('' for nobody). */
+  makeReady(id, body) {
+    return this.request('POST', `/api/graphics/${enc(id)}/lower-thirds/ready`, body)
+  }
+
+  /** hidden: true, false or 'toggle' (flipped on the server). */
+  setGroupHidden(id, hidden) {
+    return this.request('PATCH', `/api/groups/${enc(id)}`, { hidden })
+  }
+
+  /** Everything off air, except the groups that stay. */
+  clear() {
+    return this.request('POST', '/api/clear', {})
+  }
+
+  putBack() {
+    return this.request('POST', '/api/clear/undo', {})
+  }
+
+  /** { minutes, from? }: move the programme. */
+  shiftProgramme(body) {
+    return this.request('POST', '/api/programme/shift', body)
+  }
+
   /** Image widget: put one image on air. */
   showImage(id, imageId) {
     return this.request('POST', `/api/graphics/${enc(id)}/images/${enc(imageId)}/show`, {})

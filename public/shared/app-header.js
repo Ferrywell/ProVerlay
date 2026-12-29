@@ -18,18 +18,25 @@
  * page's Socket.io connection (sharedSocket); it subscribes once the document
  * is parsed, so the page script has registered its own listeners first.
  */
+import { fillOpenOn, openOnHtml } from '/public/shared/open-on.js'
 import { sharedSocket, wireConnectionState } from '/public/shared/connection.js'
 import { detectClientDevice } from '/public/shared/device.js'
 import { openRenderPreview } from '/public/shared/render-preview.js'
 import { showToast, showErrorToast } from '/public/shared/toast.js'
 
 const NAV = [
-  { id: 'dashboard', label: 'Dashboard', href: '/control', desktopOnly: true },
-  { id: 'operator', label: 'Operator', href: '/operator' },
+  { id: 'show', label: 'Show', href: '/show' },
+  { id: 'data', label: 'Prepare', href: '/data' },
+  { id: 'setup', label: 'Set up', href: '/control', desktopOnly: true }
+]
+/** Second row, on the pages of Set up. */
+const SETUP = [
+  { id: 'dashboard', label: 'Widgets', href: '/control' },
   { id: 'layout', label: 'Layout', href: '/layout' },
-  { id: 'data', label: 'Data', href: '/data', desktopOnly: true },
+  { id: 'project', label: 'Project and brand', href: '/project' },
   { id: 'design', label: 'Design', href: '/design' }
 ]
+const inSetup = (section) => SETUP.some((item) => item.id === section)
 
 const THEMES = [
   { id: 'system', label: 'System' },
@@ -38,6 +45,8 @@ const THEMES = [
 ]
 
 const THEME_KEY = 'pv-theme'
+/** The Design tab is off until it is switched on in the menu (per device, like the theme). */
+const DESIGN_KEY = 'pv-show-design'
 
 const CHEVRON_DOWN = `<svg class="pv-icon pv-icon--chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 const FOLDER_ICON = `<svg class="pv-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.25C2 3.56 2.56 3 3.25 3h3.1l1.4 1.5h5c.69 0 1.25.56 1.25 1.25v6c0 .69-.56 1.25-1.25 1.25h-9.5C2.56 13 2 12.44 2 11.75z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`
@@ -60,6 +69,14 @@ function el(tag, attrs = {}, html = '') {
   }
   if (html) node.innerHTML = html
   return node
+}
+
+function designShown() {
+  try {
+    return localStorage.getItem(DESIGN_KEY) === '1'
+  } catch {
+    return false
+  }
 }
 
 /* ------------------------------------------------------------------ theme */
@@ -116,7 +133,7 @@ function closePopover({ restoreFocus = false } = {}) {
 }
 
 function menuItems(panel) {
-  return [...panel.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="radio"]')].filter(
+  return [...panel.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="radio"]')].filter(
     (item) => !item.disabled && item.offsetParent !== null
   )
 }
@@ -183,14 +200,14 @@ function confirmSwitch({ projectName, liveCount }) {
         <p class="pv-dialog__body" data-bind="body"></p>
         <div class="pv-dialog__actions">
           <button class="button button--secondary" value="cancel" autofocus>Cancel</button>
-          <button class="button button--go-live" value="confirm" data-bind="confirm">Switch project</button>
+          <button class="button button--primary" value="confirm" data-bind="confirm">Switch project</button>
         </div>
       </form>`
     document.body.appendChild(dialog)
   }
   const graphics = liveCount === 1 ? '1 graphic is' : `${liveCount} graphics are`
   dialog.querySelector('[data-bind="body"]').textContent =
-    `${graphics} ON AIR. Switching to “${projectName}” changes the live output immediately.`
+    `${graphics} on air. Switching to “${projectName}” changes the live output immediately.`
   dialog.returnValue = ''
   return new Promise((resolve) => {
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true })
@@ -200,16 +217,20 @@ function confirmSwitch({ projectName, liveCount }) {
 
 /* ------------------------------------------------------------ the header */
 
-function buildNav(section, isDesktop, className, { asMenu = false } = {}) {
-  const items = NAV.filter((item) => isDesktop || !item.desktopOnly)
+function buildNav(section, isDesktop, className, { asMenu = false, items = NAV } = {}) {
   return items
+    .filter((item) => (isDesktop || !item.desktopOnly) && (item.id !== 'design' || designShown()))
     .map((item) => {
-      const current = item.id === section
+      const current = item.id === section || (item.id === 'setup' && !asMenu && inSetup(section))
       const attrs = asMenu ? ' role="menuitem"' : ''
       return `<a class="${className}${current ? ' is-current' : ''}" href="${item.href}"${attrs}${current ? ' aria-current="page"' : ''}>${escapeHtml(item.label)}</a>`
     })
     .join('')
 }
+
+/** On a narrow screen everything is in the menu; the old operator page only there. */
+const menuNav = (section, isDesktop) =>
+  buildNav(section, isDesktop, 'pv-popover__item', { asMenu: true, items: [...NAV.slice(0, 2), ...(isDesktop ? SETUP : []), { id: 'operator', label: 'Operator (old)', href: '/operator' }] })
 
 function mountHeader(header) {
   if (header.dataset.pvMounted === '1') return null
@@ -217,8 +238,9 @@ function mountHeader(header) {
 
   const section = header.dataset.section || ''
   const isDesktop = detectClientDevice() === 'desktop'
-  const backHref = header.dataset.backHref
-  const backLabel = header.dataset.backLabel || 'Back'
+  const toDesign = header.dataset.backHref === '/design' && !designShown()
+  const backHref = toDesign ? '/control' : header.dataset.backHref
+  const backLabel = toDesign ? 'Set up' : header.dataset.backLabel || 'Back'
   const titleBlock = header.querySelector(':scope > .pv-app-header__title') || el('div', { class: 'pv-app-header__title' })
   const actions = header.querySelector(':scope > .pv-app-header__actions')
 
@@ -272,6 +294,9 @@ function mountHeader(header) {
   }
   end.appendChild(pill)
 
+  const openOn = el('div', { class: 'pv-open-on' }, openOnHtml())
+  end.appendChild(openOn)
+
   const preview = el('a', { class: 'button button--tinted button--compact pv-app-header__preview', href: '/render', title: 'Open the combined render output in a preview window' }, 'Preview')
   end.appendChild(preview)
 
@@ -281,21 +306,29 @@ function mountHeader(header) {
     <div class="pv-popover pv-app-menu__panel" id="pv-app-menu" role="menu" aria-label="Menu" hidden>
       <div class="pv-app-menu__nav">
         <p class="pv-popover__heading">Go to</p>
-        ${buildNav(section, isDesktop, 'pv-popover__item', { asMenu: true })}
+        ${menuNav(section, isDesktop)}
         <div class="pv-popover__separator" role="separator"></div>
       </div>
       <p class="pv-popover__heading" id="pv-theme-heading">Appearance</p>
       <div class="pv-segmented pv-segmented--cols-3 pv-theme-switch" role="radiogroup" aria-labelledby="pv-theme-heading">
         ${THEMES.map((t) => `<button type="button" class="pv-segmented__btn" role="radio" aria-checked="false" data-theme-choice="${t.id}">${t.label}</button>`).join('')}
       </div>
+      <div class="pv-popover__separator" role="separator"></div>
+      <p class="pv-popover__heading">Settings</p>
+      <button type="button" class="pv-popover__item" role="menuitemcheckbox" aria-checked="${designShown()}" data-show-design>
+        <span class="pv-project-menu__check">${designShown() ? CHECK_ICON : ''}</span>Show the Design tab
+      </button>
     </div>`
   end.appendChild(menu)
 
   header.replaceChildren(start, nav, end)
+  if (inSetup(section) && isDesktop && !backHref) {
+    header.after(el('nav', { class: 'pv-subnav', 'aria-label': 'Set up' }, buildNav(section, true, 'pv-subnav__link', { items: SETUP })))
+  }
   header.classList.add('is-mounted')
   header.classList.toggle('has-back', Boolean(backHref))
 
-  return { header, chip, menu, preview, pill }
+  return { header, chip, menu, preview, pill, openOn }
 }
 
 function wireTheme(menu) {
@@ -465,6 +498,47 @@ function wireMenu(menu) {
   })
 }
 
+/** Redraw both menus in place, so nothing typed on the page is lost. */
+function wireDesignTab({ header, menu }) {
+  const button = menu.querySelector('[data-show-design]')
+  const sync = () => {
+    const isDesktop = detectClientDevice() === 'desktop'
+    const section = header.dataset.section || ''
+    header.querySelector('.pv-app-header__nav').innerHTML = buildNav(section, isDesktop, 'pv-app-header__nav-link')
+    for (const link of menu.querySelectorAll('.pv-app-menu__nav a')) link.remove()
+    menu.querySelector('.pv-app-menu__nav .pv-popover__heading').insertAdjacentHTML('afterend', menuNav(section, isDesktop))
+    const sub = document.querySelector('.pv-subnav')
+    if (sub) sub.innerHTML = buildNav(section, true, 'pv-subnav__link', { items: SETUP })
+    button.setAttribute('aria-checked', String(designShown()))
+    button.querySelector('.pv-project-menu__check').innerHTML = designShown() ? CHECK_ICON : ''
+  }
+  button.addEventListener('click', () => {
+    try {
+      localStorage.setItem(DESIGN_KEY, designShown() ? '0' : '1')
+    } catch {
+      showErrorToast('This browser does not keep settings')
+    }
+    sync()
+  })
+  window.addEventListener('storage', (event) => {
+    if (event.key === DESIGN_KEY || event.key === null) sync()
+  })
+}
+
+function wireOpenOn(openOn) {
+  const button = openOn.querySelector('#pv-open-on-button')
+  const panel = openOn.querySelector('.pv-popover')
+  button.addEventListener('click', async () => {
+    if (!panel.hidden) return closePopover()
+    await fillOpenOn(panel)
+    togglePopover(button, panel)
+    panel.querySelector('[data-copy]')?.focus()
+  })
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closePopover({ restoreFocus: true })
+  })
+}
+
 function wirePreview(preview) {
   preview.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
@@ -491,7 +565,9 @@ const parts = headerEl ? mountHeader(headerEl) : null
 if (parts) {
   wireTheme(parts.menu)
   wireMenu(parts.menu)
+  wireDesignTab(parts)
   wirePreview(parts.preview)
+  wireOpenOn(parts.openOn)
   const projectsApi = wireProjects(parts.chip)
   const start = () => connectLive(parts, projectsApi)
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true })

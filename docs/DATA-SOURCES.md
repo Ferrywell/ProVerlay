@@ -92,3 +92,17 @@ ProVerlay has no login, so anyone on the network can add a source. That is why:
   dashboard previews.
 - API: see [ARCHITECTURE.md](ARCHITECTURE.md#rest--data-sources-and-variables).
 - Companion variables for project variables are not there yet.
+
+## Show data
+
+The top of the Data page shows every list and text of the widgets in the project as a table:
+the programme, the people of the lower thirds, the lines of the info bar and the ticker, quiz
+questions, and all titles. Changes are saved as you leave a field. Copy rows in Excel or Google
+Sheets and paste them into the empty line at the bottom to add them all at once.
+
+A list that is linked to a data source is shown read-only; change it in the source. The
+programme is copied from a source once instead of linked, because its times are moved by hand
+during the show.
+
+For developers: which lists and texts a widget type offers is in `public/shared/data-lists.js`.
+A test fails when a new widget type is not in there.

@@ -105,6 +105,9 @@ function resolveFontFaceMeta(filename = '', url = '') {
   }
 }
 
+/** The font family a file in the project assets gives. */
+export const fontFamilyOfFile = (filename) => resolveFontFaceMeta(filename).family
+
 function fontFaceRule({ family, url, weight = 400, style = 'normal' }) {
   const format = fontFormat(url)
   return `@font-face{font-family:'${family}';src:url('${url}') format('${format}');font-weight:${weight};font-style:${style};font-display:swap;}`
@@ -151,7 +154,9 @@ export function injectProjectFontFaces(fonts = [], brand = {}) {
     }
   }
 
-  style.textContent = rules.join('\n')
+  // Writing the same rules again would make the browser load every font again
+  const css = rules.join('\n')
+  if (style.textContent !== css) style.textContent = css
 }
 
 export function projectFontOptions(fonts = [], { includeBrand = true, brandFamily = '' } = {}) {

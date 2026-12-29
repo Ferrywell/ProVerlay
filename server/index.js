@@ -20,14 +20,14 @@ process.on('uncaughtException', (err, origin) => {
 function printBanner(port) {
   const net = buildNetworkUrls(port)
   console.log(`ProVerlay running on port ${port}`)
-  console.log(`  Dashboard: http://localhost:${port}/control`)
-  console.log(`  Operator:  http://localhost:${port}/operator`)
+  console.log(`  Show:      http://localhost:${port}/show`)
+  console.log(`  Set up:    http://localhost:${port}/control`)
   console.log(`  Operate:   http://localhost:${port}/operate?graphic=<id>`)
   console.log(`  Editor:    http://localhost:${port}/editor`)
   console.log(`  Render:    http://localhost:${port}/render`)
   console.log(`  Project:   ${getState().projectId}`)
   console.log('  Network (use http, not https):')
-  for (const { url } of net.urls.lan.filter((u) => u.path === 'operator')) {
+  for (const { url } of net.urls.lan.filter((u) => u.path === 'show')) {
     console.log(`    Operator: ${url}`)
   }
   for (const { url } of net.urls.lan.filter((u) => u.path === 'control')) {

@@ -3,7 +3,7 @@
  * the dashboard's Operate panel (/control), /operate/:id and /operator.
  *
  * Card layout (same everywhere):
- *   header   — widget name (optional), status line, ON AIR badge, Go live / Take off air
+ *   header   — widget name (optional), status line, LIVE badge, Go live / Take off
  *   primary  — what an operator needs during the show (score ±, clock, period, roster…)
  *   More     — secondary controls in a <details>: collapsed by default on phones,
  *              open on wider screens; the choice is remembered per widget type.
@@ -13,6 +13,7 @@
  *   ticking?(g) + tick(card, g), polling?(g) + poll(card, g),
  *   action?(g, action, ctx), field?(g, field, value, ctx), liveFields?, onInput?
  */
+import { hiddenByGroup, takesOver } from '/public/shared/groups-client.js'
 import { toggleGraphic } from '/public/shared/client.js'
 import { showToast, withPending } from '/public/shared/toast.js'
 import {
@@ -29,6 +30,12 @@ import { matchCard } from '/public/shared/operate-match.js'
 import { hockeyCard } from '/public/shared/operate-hockey.js'
 import { f1Card } from '/public/shared/operate-f1.js'
 import { imageCard } from '/public/shared/operate-image.js'
+import { infoBarCard } from '/public/shared/operate-info-bar.js'
+import { programmeBoardCard } from '/public/shared/operate-programme-board.js'
+import { lowerThirdsCard } from '/public/shared/operate-lower-thirds.js'
+import { titleCard } from '/public/shared/operate-title-card.js'
+import { resultsCard } from '/public/shared/operate-results.js'
+import { upNextCard } from '/public/shared/operate-up-next.js'
 import { motionCard } from '/public/shared/operate-motion.js'
 import {
   countdownCard,
@@ -50,7 +57,13 @@ const CARDS = {
   message: messageCard,
   lowerThird: lowerThirdCard,
   image: imageCard,
-  motion: motionCard
+  motion: motionCard,
+  infoBar: infoBarCard,
+  upNext: upNextCard,
+  programmeBoard: programmeBoardCard,
+  results: resultsCard,
+  titleCard,
+  lowerThirds: lowerThirdsCard
 }
 
 const FALLBACK_CARD = {
@@ -117,8 +130,8 @@ export function operateCardHtml(graphic, { showTitle = true } = {}) {
             <p class="op-status" data-bind="status-line">${escapeHtml(mod.status(graphic))}</p>
           </div>
           <div class="op-card__live">
-            ${onAirBadgeHtml(graphic.visible, { bind: true })}
-            <button type="button" class="button ${liveButtonClass(graphic.visible)} op-card__live-btn" data-action="toggle-live" aria-pressed="${Boolean(graphic.visible)}">${liveButtonLabel(graphic.visible)}</button>
+            ${onAirBadgeHtml(graphic.visible, { bind: true, hidden: hiddenByGroup(graphic) })}
+            <button type="button" class="button ${liveButtonClass(graphic.visible)} op-card__live-btn" data-action="toggle-live"${mod.ownLive ? ' hidden' : ''} aria-pressed="${Boolean(graphic.visible)}">${liveButtonLabel(graphic.visible, takesOver(graphic))}</button>
           </div>
         </header>
         <div class="op-card__body" data-operate-body>${primary}</div>
@@ -135,9 +148,9 @@ export function refreshOperateCard(card, graphic) {
   if (!card || !graphic) return
   const mod = cardFor(graphic.type)
   card.classList.toggle('is-live', Boolean(graphic.visible))
-  syncOnAirBadge(card.querySelector('[data-bind="live-pill"]'), graphic.visible)
+  syncOnAirBadge(card.querySelector('[data-bind="live-pill"]'), graphic.visible, hiddenByGroup(graphic))
   const liveBtn = card.querySelector('[data-action="toggle-live"]')
-  if (liveBtn && liveBtn.dataset.pending !== '1') syncLiveButton(liveBtn, graphic.visible)
+  if (liveBtn && liveBtn.dataset.pending !== '1') syncLiveButton(liveBtn, graphic.visible, takesOver(graphic))
   const title = card.querySelector('.op-card__title')
   if (title) title.textContent = graphic.name || graphic.id
   setText(card, '[data-bind="status-line"]', mod.status(graphic))
@@ -243,7 +256,7 @@ export function wireOperateRoot(root, getGraphic, { onWentLive, confirmDecrement
 
   // Enter in a local compose field (ticker "New message") presses its button.
   root.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || !event.target.dataset.local) return
+    if (event.key !== 'Enter' || event.shiftKey || !event.target.dataset.local) return
     const button = event.target.closest('.ticker-compose__row, .op-grid')?.querySelector('[data-action]')
     if (!button) return
     event.preventDefault()

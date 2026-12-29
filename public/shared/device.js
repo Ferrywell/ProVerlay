@@ -11,8 +11,8 @@ export function detectClientDevice() {
 }
 
 export function preferredClientDashboard(device = detectClientDevice()) {
-  if (device === 'desktop') return 'control'
-  return 'operator'
+  if (device === 'desktop') return 'show'
+  return 'show'
 }
 
 /** Widget id from `/operate/:id` or `?graphic=id`. */

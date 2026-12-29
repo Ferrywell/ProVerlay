@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ferrywell.github.io/ProVerlay/"><img src="site/assets/screen-dashboard.webp" alt="The ProVerlay dashboard" width="860"></a>
+  <a href="https://ferrywell.github.io/ProVerlay/"><img src="site/assets/screen-show.webp" alt="The Show page of ProVerlay" width="860"></a>
 </p>
 
 ---
@@ -38,13 +38,25 @@ runs on your own machine and network — no account, no cloud.
 
 ## Features
 
-- **Widgets:** match score (with optional PNG score strip), hockey scorebug, ticker,
-  stream countdown, single lower third, lower-thirds roster, quiz, message, and an image
-  widget for pre-designed PNG lower thirds, logos and sponsor boards.
+- **Show page** (`/show`) to run everything on a Mac, iPad or iPhone: all graphics on the left,
+  the controls on the right, one vocabulary for what is on air, *Clear* and groups that stay on.
+- **Widgets:** match score (with optional PNG score strip), hockey scorebug, info bar (clock, date,
+  topic, running text), ticker, lower thirds left and right, lower-thirds roster, title card,
+  stream countdown, programme board, up next, results, quiz, message, and an image widget
+  for pre-designed PNG lower thirds, logos and sponsor boards.
+- **Programme:** one list with times. "Up next" counts down and moves on by itself; running late,
+  shift everything or start an item by hand.
+- **Running text for somebody else:** scan the QR code under *Open on iPad* for a page with only the
+  ticker lines, without any live buttons.
+- **Brand:** drop a folder with logos, fonts, animations and backgrounds, choose once, and every
+  widget follows.
+- **After Effects animations** as sharp, scalable graphics with editable text (Lottie, beta).
+- **Prepare** and **Show check:** all lists and texts as tables, with one list of what still needs a look.
+- **Speed skating results** live from ISU Results or typed in, with made-up test results for a demo.
 - **One output URL** (`/render`) for all live widgets, plus a solo URL per widget
   (`/render?graphic=<id>`) when you want it on its own layer.
-- **Touch operator** for iPad and iPhone over the local network.
-- **Bitfocus Companion module** for Stream Deck, with automatic presets.
+- **Bitfocus Companion module** for Stream Deck, with automatic presets for graphics, lower thirds,
+  groups and the programme.
 - **Projects** with their own branding (colours, fonts), assets and widgets; export
   and import as a single `.proverlay` file.
 - **Scoreboard editor** to put live text fields on top of your own PNG design.
@@ -60,9 +72,9 @@ runs on your own machine and network — no account, no cloud.
 
 ```
 ┌─────────────────┐                ┌─────────────────┐
-│  Dashboard      │                │  Operator       │
-│  /control       │                │  /operator      │
-│  setup + live   │                │  iPad / iPhone  │
+│  Set up         │                │  Show           │
+│  /control       │                │  /show          │
+│  widgets, brand │                │  Mac/iPad/phone │
 └────────┬────────┘                └────────┬────────┘
          │        Socket.io (live sync)     │
          └──────────────┬───────────────────┘
@@ -76,13 +88,15 @@ runs on your own machine and network — no account, no cloud.
 
 | Screen | URL | For |
 |--------|-----|-----|
-| Dashboard | http://localhost:2014/control | Desktop — projects, widgets, going live |
-| Operator | http://localhost:2014/operator | Phone / tablet — scores, clock, toggles |
+| Show | http://localhost:2014/show | Run the show — Mac, iPad, iPhone |
+| Set up | http://localhost:2014/control | Desktop — projects and widgets |
+| Prepare | http://localhost:2014/data | Lists, texts and data sources |
+| Running text | http://localhost:2014/ticker | Only the ticker lines, for somebody else |
+| Operator | http://localhost:2014/operator | The older touch page, still available |
 | Render | http://localhost:2014/render | OBS / vMix browser input |
 
 A Node server (Express + Socket.io) on port **2014** keeps the state of the active
-project and pushes every change to all connected screens. On a phone or tablet, `/`
-opens the operator automatically.
+project and pushes every change to all connected screens. `/` opens the Show page.
 
 ## Download
 

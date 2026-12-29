@@ -1,8 +1,11 @@
-import { COLORS, ON_AIR_STYLE } from './feedbacks.js'
+import { COLORS, NOTICE_STYLE, ON_AIR_STYLE, READY_STYLE } from './feedbacks.js'
 import {
+  DESK_SIDES,
+  INFO_BAR_PANELS,
   MATCH_PERIODS,
   SCORE_TYPES,
   TYPE_LABELS,
+  deskPeople,
   graphicLabel,
   graphicsOf,
   imageItems,
@@ -14,6 +17,7 @@ import {
   truncate,
   typeLabel,
   typeHiddenFromPresets,
+  usedGroups,
 } from './model.js'
 
 const SOLO_STYLE = { color: COLORS.white, bgcolor: COLORS.solo }
@@ -200,6 +204,76 @@ export function getPresetDefinitions(state, keys, label = 'proverlay') {
           [onAir],
         ),
       )
+    } else if (g.type === 'lowerThirds') {
+      const take = (side, mode = 'toggle') => action('desk_take', { graphic: g.id, side, mode })
+      for (const { id: side, label: text } of DESK_SIDES) {
+        add(
+          `desk_${k}_${side}`,
+          button(
+            `${name}: ${text} on / off air`,
+            `${text.toUpperCase()}\n${v(`ready_${k}_${side}`)}`,
+            [take(side)],
+            [feedback('desk_side_on_air', { graphic: g.id, side }, ON_AIR_STYLE)],
+          ),
+        )
+      }
+      add(
+        `desk_${k}_both`,
+        button(
+          `${name}: Left + right on / off air`,
+          'LEFT +\nRIGHT',
+          [take('both')],
+          [feedback('desk_side_on_air', { graphic: g.id, side: 'both' }, ON_AIR_STYLE)],
+        ),
+      )
+      for (const { id: side, label: text } of DESK_SIDES) {
+        add(
+          `desk_${k}_${side}_switch`,
+          button(
+            `${name}: switch ${text.toLowerCase()} to who is ready`,
+            `SWITCH\n${text.toUpperCase()}`,
+            [take(side, 'switch')],
+            [feedback('desk_swap', { graphic: g.id, side }, NOTICE_STYLE)],
+          ),
+        )
+        for (const direction of ['previous', 'next']) {
+          add(
+            `desk_${k}_${side}_${direction}`,
+            button(
+              `${name}: ${direction} person ready ${text.toLowerCase()}`,
+              `${text.toUpperCase()} ${direction === 'next' ? '▶' : '◀'}\n${v(`ready_${k}_${side}`)}`,
+              [action('desk_ready_step', { graphic: g.id, side, direction })],
+            ),
+          )
+        }
+      }
+      for (const p of deskPeople(g)) {
+        for (const { id: side, label: text } of DESK_SIDES) {
+          const options = { person: joinRef(g.id, p.id), side }
+          add(
+            `desk_${k}_${sanitize(p.id)}_${side}`,
+            button(
+              `${name}: ${p.name} ready ${text.toLowerCase()}`,
+              `${text[0]}: ${p.name}`,
+              [action('desk_ready', options)],
+              [feedback('desk_person_ready', options, READY_STYLE), feedback('desk_person_on_air', options, ON_AIR_STYLE)],
+            ),
+          )
+        }
+      }
+    } else if (g.type === 'infoBar') {
+      for (const panel of INFO_BAR_PANELS) {
+        const options = { graphic: g.id, panel: panel.id }
+        add(
+          `bar_${k}_${panel.id}`,
+          button(
+            `${name}: ${panel.label}`,
+            panel.label.toUpperCase(),
+            [action('info_bar_panel', options)],
+            [feedback('info_bar_panel', options, READY_STYLE)],
+          ),
+        )
+      }
     } else if (g.type === 'image') {
       for (const img of imageItems(g)) {
         const ref = joinRef(g.id, img.id)
@@ -270,7 +344,60 @@ export function getPresetDefinitions(state, keys, label = 'proverlay') {
       definitions: groups,
     }))
 
+  const show = showGroups(state, presets, v)
+  if (show.length) structure.unshift({ id: 'show', name: 'Show', definitions: show })
   return { structure, presets }
+}
+
+/** Buttons for the whole show: Clear, the groups and the programme. */
+function showGroups(state, presets, v) {
+  const make = (id, name, entries) => {
+    for (const [key, preset] of entries) presets[key] = preset
+    return { type: 'simple', id, name, presets: entries.map(([key]) => key) }
+  }
+  const out = []
+  if (graphicsOf(state).length) {
+    out.push(
+      make('show_clear', 'Clear and groups', [
+        ['show_clear', button('Clear: everything off air, except the groups that stay', 'CLEAR', [action('clear', {})])],
+        ['show_put_back', button('Clear: put back', 'PUT\nBACK', [action('clear_undo', {})])],
+        ...usedGroups(state).map((group) => [
+          `show_group_${sanitize(group.id)}`,
+          button(
+            `${group.name}: hide / show the whole group`,
+            `${group.name}\nHIDE`,
+            [action('group_visibility', { group: group.id, mode: 'toggle' })],
+            [feedback('group_hidden', { group: group.id }, { ...NOTICE_STYLE, text: `${group.name}\nHIDDEN` })],
+          ),
+        ]),
+      ]),
+    )
+  }
+  if (state?.programme?.items?.length) {
+    out.push(
+      make('show_programme', 'Programme', [
+        ['show_next', button('Programme: what comes next', `${v('next_title')}\n${v('next_in')}`, [])],
+        ...[-5, -1, 1, 5].map((minutes) => [
+          `show_shift_${minutes < 0 ? 'minus' : 'plus'}${Math.abs(minutes)}`,
+          button(
+            `Programme: ${minutes > 0 ? '+' : '−'}${Math.abs(minutes)} min`,
+            `NEXT\n${minutes > 0 ? '+' : '−'}${Math.abs(minutes)} min`,
+            [action('programme_shift', { minutes })],
+          ),
+        ]),
+        [
+          'show_late',
+          button(
+            'Programme: the item that should have started has not started yet',
+            `NOT YET\n${v('late_title')}`,
+            [action('programme_late', {})],
+            [feedback('programme_late', {}, NOTICE_STYLE)],
+          ),
+        ],
+      ]),
+    )
+  }
+  return out
 }
 
 function sanitize(value) {

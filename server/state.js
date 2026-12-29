@@ -1,3 +1,4 @@
+import { isFullScreen } from '../public/shared/full-screen.js'
 import fs from 'fs/promises'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -259,12 +260,17 @@ export async function updateGraphic(id, fn) {
   await updateState(async (current) => {
     const index = current.graphics.findIndex((g) => g.id === id)
     if (index === -1) return null
+    const wasVisible = current.graphics[index].visible
     const next = await fn(current.graphics[index])
     if (next == null) return null
     validateGraphic(next, 'graphic', { strictFields: false })
     if (next.id !== id) throw badRequest('id is immutable')
-    const graphics = [...current.graphics]
+    let graphics = [...current.graphics]
     graphics[index] = next
+    // Full screen graphics take turns: a new one takes the other off in the same step
+    if (next.visible && !wasVisible && isFullScreen(next)) {
+      graphics = graphics.map((g) => (g !== next && g.visible && isFullScreen(g) ? { ...g, visible: false } : g))
+    }
     updated = next
     return { ...current, graphics }
   })
@@ -285,7 +291,7 @@ export async function patchGraphic(id, patch) {
   return updateGraphic(id, (existing) => {
     validateGraphicPatch(existing, patch)
     const merged = deepMerge(existing, patch)
-    if (existing.type === 'customTicker' && patch.data?.messages !== undefined) {
+    if (['customTicker', 'infoBar'].includes(existing.type) && patch.data?.messages !== undefined) {
       merged.data = {
         ...merged.data,
         messages: normalizeTickerMessagesInput(patch.data.messages, {

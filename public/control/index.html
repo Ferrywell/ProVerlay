@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ProVerlay — Dashboard</title>
+    <title>ProVerlay — Set up</title>
     <meta name="color-scheme" content="light dark" />
     <script src="/public/shared/app-shell.js"></script>
     <link rel="icon" href="/public/shared/proverlay-logo.png" type="image/png" />
@@ -15,21 +15,25 @@
   </head>
   <body class="dashboard">
     <header class="pv-app-header" data-section="dashboard">
-      <div class="pv-app-header__title"><h1>Dashboard</h1></div>
+      <div class="pv-app-header__title"><h1>Set up</h1></div>
       <div class="pv-app-header__actions">
         <button class="button button--secondary button--compact pv-app-header__hide-narrow" id="copy-render-url" type="button" title="Copy combined Browser Source URL">Combined render URL</button>
       </div>
     </header>
     <aside class="mobile-operator-hint" id="mobile-operator-hint" hidden>
-      <p>On a phone? Use <a href="/operator">Operator</a> for touch-friendly live control.</p>
+      <p>On a phone? Use <a href="/show">Show</a> for touch-friendly live control.</p>
       <button type="button" class="button button--ghost button--compact" id="mobile-operator-hint-dismiss">OK</button>
     </aside>
 
     <main class="shell-grid">
       <section class="glass panel panel--overlays">
+        <button type="button" class="programme-row" id="programme-open" aria-pressed="false">
+          <span class="programme-row__name">Programme</span>
+          <span class="programme-row__status" id="programme-status"></span>
+        </button>
         <div class="panel-head">
-          <h2>Overlays</h2>
-          <p><strong>Go live</strong> puts a graphic <strong>ON AIR</strong> on the combined Browser Source (<code>/render</code>). Use the <strong>Solo source</strong> toggle for a separate OBS/vMix layer (e.g. countdown) that you position in that program.</p>
+          <div class="overlays-head"><h2>Overlays</h2><div id="clear-slot"></div></div>
+          <p><strong>Go live</strong> puts a graphic on air on the combined Browser Source (<code>/render</code>). Use the <strong>Solo source</strong> toggle for a separate OBS/vMix layer (e.g. countdown) that you position in that program.</p>
         </div>
         <div class="overlay-toolbar">
           <label class="field field--inline">
@@ -44,6 +48,12 @@
               <option value="quizShow">Quiz</option>
               <option value="message">Message</option>
               <option value="image">Image</option>
+              <option value="infoBar">Info bar</option>
+              <option value="upNext">Up next</option>
+              <option value="programmeBoard">Programme board</option>
+              <option value="results">Results</option>
+              <option value="lowerThirds">Lower thirds (left and right)</option>
+              <option value="titleCard">Title card</option>
               <option value="motion">Motion (After Effects) — beta</option>
             </select>
           </label>
@@ -69,6 +79,13 @@
             <h2 id="operate-panel-title">Live controls</h2>
           </div>
           <div id="dashboard-operate-root" class="dashboard-operate-root"></div>
+          <a class="button button--ghost button--compact" id="operate-own-window" target="_blank" rel="noopener">Open in own window</a>
+          <a class="button button--ghost button--compact" id="operate-data-link" href="/data" hidden>Edit as a table on the Data page</a>
+        </section>
+
+        <section class="glass panel panel--inspector" id="programme-inspector" hidden>
+          <div class="programme" id="programme-panel"></div>
+          <a class="button button--ghost button--compact" href="/data#list-programme">Edit as a table on the Data page</a>
         </section>
 
         <p class="glass panel data-binding-notice" id="data-binding-notice" role="status" hidden></p>
@@ -324,24 +341,44 @@
               <button class="button button--live" type="button" id="countdown-start-duration">Start countdown</button>
             </fieldset>
             <label class="field">
+              <span>Design</span>
+              <select name="design">
+                <option value="plain">Clock only</option>
+                <option value="card">Card with logo, text and progress line</option>
+              </select>
+            </label>
+            <fieldset class="widget-fieldset" data-countdown-card>
+              <legend>Card</legend>
+              <div class="form-grid">
+                <label class="field"><span>Text</span><input name="text" type="text" maxlength="60" /></label>
+                <label class="field"><span>Before the clock</span><input name="label" type="text" maxlength="60" /></label>
+                <label class="field"><span>Logo</span><select name="logo"></select><p class="op-status">Upload it on the <a href="/project">Project</a> page first.</p></label>
+              </div>
+              <div class="motion-row info-bar-row">
+                <label class="field"><span>Line fills in the last (minutes)</span><input name="lineMinutes" type="number" min="0" max="600" step="any" /></label>
+                <label class="field"><span>Size (%)</span><input name="scale" type="number" min="20" max="200" step="1" /></label>
+              </div>
+              <div class="motion-row info-bar-row" data-countdown-colors></div>
+            </fieldset>
+            <label class="field" data-countdown-plain>
               <span>Format</span>
               <select name="format">
                 <option value="mm:ss">mm:ss (e.g. 14:08)</option>
                 <option value="h:mm:ss">h:mm:ss (e.g. 0:14:08)</option>
               </select>
             </label>
-            <label class="field">
+            <label class="field" data-countdown-plain>
               <span>Font</span>
               <select name="fontFamily" id="countdown-font-family">
                 <option value="">Client branding (default)</option>
               </select>
               <p class="op-status">Uses the active project brand font, or pick a font uploaded under Edit client — branding &amp; assets.</p>
             </label>
-            <label class="field">
+            <label class="field" data-countdown-plain>
               <span>Font size (px)</span>
               <input name="fontSize" type="number" min="24" max="200" value="96" />
             </label>
-            <label class="field">
+            <label class="field" data-countdown-plain>
               <span>Text color</span>
               <input name="color" type="color" value="#1d1d1f" />
             </label>
@@ -349,7 +386,7 @@
               <input name="hideWhenExpired" type="checkbox" />
               <span>Hide when expired</span>
             </label>
-            <p class="countdown-preview" id="countdown-preview" aria-live="polite">
+            <p class="countdown-preview" id="countdown-preview" data-countdown-plain aria-live="polite">
               <span class="countdown-preview__time" id="countdown-preview-time">--:--</span>
             </p>
             <button class="button button--primary" type="submit">Save countdown</button>
@@ -483,6 +520,130 @@
           </form>
         </section>
 
+        <section class="glass panel panel--inspector" id="info-bar-panel" hidden>
+          <div class="panel-head">
+            <h2>Info bar</h2>
+            <p>Clock, date, topic and running text. Under Operate you choose what is on the right: nothing, a viewer message or what is up next (from the Programme list), and you add the lines of the running text. An empty color follows the client branding.</p>
+          </div>
+          <form>
+            <div class="form-grid">
+              <label class="field"><span>Topic</span><input name="topic" type="text" maxlength="1000" /></label>
+            </div>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Clock</span><input name="time" type="text" maxlength="100" /></label>
+              <label class="field"><span>Date</span><input name="date" type="text" maxlength="100" /></label>
+              <label class="field"><span>Between texts</span><input name="separator" type="text" maxlength="10" /></label>
+              <label class="field"><span>Text speed (px/s)</span><input name="speed" type="number" min="0" max="1000" step="5" /></label>
+              <label class="field"><span>Cross-fade (ms)</span><input name="crossfadeMs" type="number" min="0" max="5000" step="50" /></label>
+              <label class="field field--check"><input name="uppercase" type="checkbox" /><span>Capitals</span></label>
+            </div>
+            <div class="motion-row info-bar-row" data-info-bar-colors></div>
+            <div class="info-bar-yield" data-info-bar-yield></div>
+          </form>
+        </section>
+
+        <section class="glass panel panel--inspector" id="up-next-panel" hidden>
+          <div class="panel-head">
+            <h2>Up next</h2>
+            <p>The next item of the Programme list, with its time and a countdown. Drag it to its place on the <a href="/layout">Layout</a> page. The texts are under Operate. An empty color follows the client branding.</p>
+          </div>
+          <form>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Size (%)</span><input name="scale" type="number" min="20" max="300" step="1" /></label>
+              <label class="field"><span>Cross-fade (ms)</span><input name="crossfadeMs" type="number" min="0" max="5000" step="50" /></label>
+            </div>
+            <div class="motion-row info-bar-row" data-info-bar-colors></div>
+          </form>
+        </section>
+
+        <section class="glass panel panel--inspector" id="programme-board-panel" hidden>
+          <div class="panel-head">
+            <h2>Programme board</h2>
+            <p>The Programme list as a row of cards, as a full screen graphic. An empty color follows the client branding. Upload a logo on the <a href="/project">Project</a> page first.</p>
+          </div>
+          <form>
+            <div class="form-grid">
+              <label class="field"><span>Title</span><input name="title" type="text" maxlength="60" /></label>
+              <label class="field"><span>Items</span><select name="show"><option value="upcoming">What still has to start</option><option value="first">From the start of the list</option></select></label>
+              <label class="field"><span>Logo</span><select name="logo"></select></label>
+            </div>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Cards (at most)</span><input name="count" type="number" min="1" max="6" step="1" /></label>
+              <label class="field"><span>Size (%)</span><input name="scale" type="number" min="20" max="200" step="1" /></label>
+            </div>
+            <p class="op-status">Moving background: .webm files from the <a href="/project">Project</a> page. Choose none to put your own video behind it in vMix or OBS.</p>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Entrance</span><select name="backgroundIn"></select></label>
+              <label class="field"><span>Loop</span><select name="background"></select></label>
+              <label class="field"><span>Exit</span><select name="backgroundOut"></select></label>
+            </div>
+            <div class="motion-row info-bar-row" data-info-bar-colors></div>
+          </form>
+        </section>
+
+        <section class="glass panel panel--inspector" id="results-panel" hidden>
+          <div class="panel-head">
+            <h2>Results</h2>
+            <p>The first few of a speed skating race, or the standings, live from ISU Results, as a full screen graphic. Choose the distance on its card on the <a href="/show">Show</a> page; there you can also type a result in by hand. ProVerlay never puts it on air by itself. An empty color follows the client branding.</p>
+          </div>
+          <form>
+            <div class="form-grid">
+              <label class="field"><span>Event</span><select name="event"></select></label>
+              <label class="field"><span>Language and notation</span><select name="language"><option value="en">English (6:01.61)</option><option value="nl">Dutch (6.01,61)</option></select></label>
+            </div>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Places (at most)</span><input name="count" type="number" min="1" max="10" step="1" /></label>
+              <label class="field"><span>Size (%)</span><input name="scale" type="number" min="20" max="300" step="1" /></label>
+            </div>
+            <p class="op-status">Moving background: .webm files from the <a href="/project">Project</a> page. Choose none to put your own video behind it in vMix or OBS.</p>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Entrance</span><select name="backgroundIn"></select></label>
+              <label class="field"><span>Loop</span><select name="background"></select></label>
+              <label class="field"><span>Exit</span><select name="backgroundOut"></select></label>
+            </div>
+            <div class="motion-row info-bar-row" data-info-bar-colors></div>
+          </form>
+        </section>
+
+        <section class="glass panel panel--inspector" id="lower-thirds-panel" hidden>
+          <div class="panel-head">
+            <h2>Lower thirds</h2>
+            <p>One list of people for a lower third on the left and one on the right. Each side is an After Effects animation (Lottie .json from the <a href="/project">Project</a> page): its first text is the name, the second the role. The names are on the card under Operate.</p>
+          </div>
+          <form>
+            <div class="form-grid">
+              <label class="field"><span>Animation on the left</span><select name="left"></select></label>
+              <label class="field"><span>Animation on the right</span><select name="right"></select></label>
+            </div>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Font (empty: as designed)</span><input name="font" type="text" maxlength="100" spellcheck="false" /></label>
+              <label class="field"><span>Right in later, out earlier (frames)</span><input name="delay" type="number" min="0" max="50" step="1" /></label>
+              <label class="field field--check"><input name="roleCaps" type="checkbox" /><span>Role in capitals</span></label>
+            </div>
+          </form>
+        </section>
+
+        <section class="glass panel panel--inspector" id="title-card-panel" hidden>
+          <div class="panel-head">
+            <h2>Title card</h2>
+            <p>A title over the full picture. The text is on its card on the <a href="/show">Show</a> page. An empty color follows the client branding.</p>
+          </div>
+          <form>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Font (empty: project font)</span><input name="font" type="text" maxlength="100" spellcheck="false" /></label>
+              <label class="field"><span>Size (%)</span><input name="scale" type="number" min="20" max="300" step="1" /></label>
+              <label class="field field--check"><input name="uppercase" type="checkbox" /><span>Capitals</span></label>
+            </div>
+            <p class="op-status">Moving background: .webm files from the <a href="/project">Project</a> page. Choose none to put your own video behind it in vMix or OBS.</p>
+            <div class="motion-row info-bar-row">
+              <label class="field"><span>Entrance</span><select name="backgroundIn"></select></label>
+              <label class="field"><span>Loop</span><select name="background"></select></label>
+              <label class="field"><span>Exit</span><select name="backgroundOut"></select></label>
+            </div>
+            <div class="motion-row info-bar-row" data-info-bar-colors></div>
+          </form>
+        </section>
+
         <section class="glass panel panel--inspector" id="motion-panel" hidden>
           <div class="panel-head">
             <h2>Motion <span class="pill pill--beta">Beta</span></h2>
@@ -576,7 +737,7 @@
 
         <section class="glass panel panel--note">
           <h3>Operator &amp; render</h3>
-          <p>Control match clock and score via <a href="/operator">operator</a> on mobile. Per overlay: click the <strong>link icon</strong> next to the name to copy the standalone render URL (<code>?graphic=…</code>). The header button <strong>Combined render URL</strong> copies the one combined OBS source.</p>
+          <p>Control match clock and score on the <a href="/show">Show</a> page, also on a phone or tablet. Per overlay: click the <strong>link icon</strong> next to the name to copy the standalone render URL (<code>?graphic=…</code>). The header button <strong>Combined render URL</strong> copies the one combined OBS source.</p>
         </section>
       </aside>
     </main>

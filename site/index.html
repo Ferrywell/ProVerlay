@@ -7,7 +7,7 @@
 <meta name="description" content="ProVerlay is een lokale graphics-server voor live producties: bouw overlays op je Mac of Windows-pc, bedien ze vanaf iPad of Stream Deck en speel ze uit via één Browser Source in OBS of vMix.">
 <meta property="og:title" content="ProVerlay — live broadcast graphics">
 <meta property="og:description" content="Scorebugs, tickers, lower thirds en timing towers. Bedienen vanaf iPad of Stream Deck, uitspelen in OBS of vMix.">
-<meta property="og:image" content="https://ferrywell.github.io/ProVerlay/assets/screen-dashboard.webp">
+<meta property="og:image" content="https://ferrywell.github.io/ProVerlay/assets/screen-show.webp">
 <meta name="theme-color" content="#fafaf9">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/icon-256.png">
@@ -404,7 +404,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     </div>
 
     <div class="facts">
-      <div><b>3 schermen</b><span>dashboard, operator en render</span></div>
+      <div><b>3 schermen</b><span>opzetten, bedienen en render</span></div>
       <div><b>1 state</b><span>realtime gesynchroniseerd via Socket.io</span></div>
       <div><b>1920×1080</b><span>transparante, schaalbare render</span></div>
       <div><b>:2014</b><span>één vaste poort, alles lokaal</span></div>
@@ -417,12 +417,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <div class="wrap">
     <p class="eyebrow">Features</p>
     <h2>Gemaakt voor de regie­tafel, niet voor de demo.</h2>
-    <p class="sub">Geen wirwar aan panelen. Eén graphic is één kaart: zet hem live, bedien hem, klaar. De rest blijft uit beeld tot je het nodig hebt.</p>
+    <p class="sub">Geen wirwar aan panelen. Eén graphic is één kaart: zet hem live, bedien hem, klaar. De rest blijft uit beeld tot je het nodig hebt. De nieuwste functies staan nu in de broncode en komen mee met de eerstvolgende versie van de app.</p>
     <div class="grid">
       <article class="card feat">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
-        <h3>Operator op iPad &amp; iPhone</h3>
-        <p>Grote touch-knoppen voor score, klok en periode. Open <code>/</code> op een tablet en je komt vanzelf in het operator-paneel.</p>
+        <h3>Eén bedienscherm voor Mac, iPad en iPhone</h3>
+        <p>Op <code>/show</code> staan links alle graphics en rechts de bediening. Rood is in beeld, blauw is <i>Go live</i>, en met één knop maak je het beeld leeg.</p>
       </article>
       <article class="card feat">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div>
@@ -432,12 +432,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <article class="card feat">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
         <h3>Stream Deck via Companion</h3>
-        <p>Eigen Bitfocus Companion-module: tonen, verbergen, togglen en score bijwerken. Presets worden per graphic automatisch aangemaakt.</p>
+        <p>Eigen Bitfocus Companion-module: tonen, verbergen, togglen en score bijwerken. Presets worden per graphic automatisch aangemaakt, ook voor lower thirds, groepen en het programma.</p>
       </article>
       <article class="card feat">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="13.5" r="2.5"/><circle cx="8.5" cy="9.5" r="2.5"/><path d="M12 22a10 10 0 1 1 10-10c0 2-1.5 3-3 3h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22z"/></svg></div>
         <h3>Klant-branding als basis</h3>
-        <p>Per project eigen fonts, kleuren en assets. Brand-presets zetten in één klik de hele show in de huisstijl van je klant.</p>
+        <p>Sleep een hele map met logo's, fonts, animaties en achtergronden erin. Kies kleuren, font en bestanden één keer, en alle widgets volgen.</p>
       </article>
       <article class="card feat">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
@@ -462,6 +462,41 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         </div>
       </article>
       <article class="card feat">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
+        <h3>Lopende tekst uit handen geven</h3>
+        <p>Laat iemand de QR-code scannen: die ziet alleen de regels van de ticker, zonder knoppen die een graphic in of uit beeld halen.</p>
+      </article>
+      <article class="card feat">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></div>
+        <h3>Programma dat zichzelf bijhoudt</h3>
+        <p>Eén lijst met tijden en onderdelen. “Hierna” telt af en schuift vanzelf door. Loopt het uit, dan schuif je alles op of start je een onderdeel met de hand.</p>
+      </article>
+      <article class="card feat">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
+        <h3>Lower thirds links en rechts</h3>
+        <p>Eén lijst met namen. Zet iemand klaar en breng links, rechts of allebei in beeld. Een naam verbeteren kan ook als hij al in beeld staat.</p>
+      </article>
+      <article class="card feat">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></div>
+        <h3>After Effects-animaties</h3>
+        <p>Speel een Lottie-export af als scherpe, schaalbare graphic, met teksten die je zelf invult (beta).</p>
+      </article>
+      <article class="card feat">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <h3>Groepen en lagen die blijven staan</h3>
+        <p>Zet logo en LIVE in een groep die blijft staan bij <i>Clear</i>, of verberg een hele groep in één keer.</p>
+      </article>
+      <article class="card feat">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg></div>
+        <h3>Controle voor de show</h3>
+        <p>Eén lijst met wat nog aandacht vraagt: ontbrekende bestanden en fonts, dubbele namen en of OBS of vMix verbonden is.</p>
+      </article>
+      <article class="card feat">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div>
+        <h3>Live schaatsuitslagen</h3>
+        <p>Uitslagen en klassementen van ISU Results als graphic, of met de hand ingevuld. Met testuitslagen om het zonder wedstrijd te laten zien.</p>
+      </article>
+      <article class="card feat">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></div>
         <h3>F1 timing tower</h3>
         <p>Live via MultiViewer of handmatig: posities, intervallen, banden en track status in een strakke toren.</p>
@@ -480,12 +515,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         <ol class="steps">
           <li class="card"><span class="n">1</span><div><h3>Opzetten op de Mac</h3><p>Kies een project, voeg widgets toe en stel teams, kleuren en typografie in via <code>/control</code>. De setup-checklist in <code>/design</code> loopt het met je door.</p></div></li>
           <li class="card"><span class="n">2</span><div><h3>Render in je mixer</h3><p>Voeg <code>http://localhost:2014/render</code> toe als Browser Source (OBS) of Web Browser input (vMix), 1920×1080. De pagina is transparant.</p></div></li>
-          <li class="card"><span class="n">3</span><div><h3>Bedienen tijdens de show</h3><p>Pak een iPad op hetzelfde wifi-netwerk, open het operator-adres dat het dashboard toont, of druk op je Stream Deck. Alles loopt synchroon.</p></div></li>
+          <li class="card"><span class="n">3</span><div><h3>Bedienen tijdens de show</h3><p>Pak een iPad op hetzelfde wifi-netwerk, scan de QR-code onder <i>Open on iPad</i>, of druk op je Stream Deck. Alles loopt synchroon.</p></div></li>
         </ol>
-        <div class="card topo" aria-label="Schema: dashboard en operator sturen samen de render aan">
+        <div class="card topo" aria-label="Schema: dashboard en Show sturen samen de render aan">
           <div class="node"><b>Dashboard</b><code>/control</code><br><span>Mac · setup en bediening</span></div>
           <div class="hub">Socket.io<br>⇄</div>
-          <div class="node"><b>Operator</b><code>/operator</code><br><span>iPad / iPhone · live</span></div>
+          <div class="node"><b>Show</b><code>/show</code><br><span>iPad / iPhone · live</span></div>
           <div class="node render"><b>Render</b><code>/render</code><br><span>OBS / vMix · transparant</span></div>
         </div>
       </div>
@@ -519,19 +554,19 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <div class="wrap">
     <p class="eyebrow">Schermen</p>
     <h2>Rustig, licht en direct duidelijk.</h2>
-    <p class="sub">Een interface in de geest van macOS: veel lucht, duidelijke status en grote knoppen waar het telt. Groen betekent live, verder niets dat afleidt.</p>
+    <p class="sub">Een interface in de geest van macOS: veel lucht, duidelijke status en grote knoppen waar het telt. Rood betekent in beeld, verder niets dat afleidt.</p>
     <div class="shots">
       <figure class="card big">
-        <a href="assets/screen-dashboard.webp"><img src="assets/screen-dashboard.webp" alt="Het ProVerlay-dashboard met overlaykaarten links en het bedieningspaneel voor de wedstrijdscore rechts" width="1600" height="1000" loading="lazy"></a>
-        <figcaption><b>Dashboard</b> · elke graphic een kaart met <i>Go live</i>, rechts de bediening van de geselecteerde widget.</figcaption>
+        <a href="assets/screen-show.webp"><img src="assets/screen-show.webp" alt="Het Show-scherm met links alle graphics en rechts de lower thirds, met iemand klaar voor links en rechts" width="1600" height="840" loading="lazy"></a>
+        <figcaption><b>Show</b> · links alle graphics, rechts de bediening. Hetzelfde scherm op Mac, iPad en iPhone.</figcaption>
       </figure>
       <figure class="card">
-        <a href="assets/screen-operator.webp"><img src="assets/screen-operator.webp" alt="Het operator-paneel op iPad met score, klok en periodebediening" width="1400" height="973" loading="lazy"></a>
-        <figcaption><b>Operator</b> · touch-bediening voor iPad en iPhone op de set.</figcaption>
+        <a href="assets/screen-programme.webp"><img src="assets/screen-programme.webp" alt="Het programma met tijden, onderdelen en een startknop achter elk onderdeel" width="1400" height="957" loading="lazy"></a>
+        <figcaption><b>Programma</b> · schuift vanzelf door, of start een onderdeel met de hand.</figcaption>
       </figure>
       <figure class="card">
-        <a href="assets/screen-design.webp"><img src="assets/screen-design.webp" alt="De setup-checklist: project, scoreboard van design, overlay layout en live gaan" width="1400" height="957" loading="lazy"></a>
-        <figcaption><b>Setup-checklist</b> · in vier stappen van leeg project naar live.</figcaption>
+        <a href="assets/screen-brand.webp"><img src="assets/screen-brand.webp" alt="De merkpagina met kleuren, font, bestanden en een voorbeeld" width="1600" height="1000" loading="lazy"></a>
+        <figcaption><b>Merk</b> · kies kleuren, font en bestanden één keer voor alle widgets.</figcaption>
       </figure>
     </div>
   </div>
@@ -570,8 +605,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <div class="card w"><span class="tag op">Operator</span><h3>Match score</h3><p>Voetbalscore met klok en automatische blessuretijd.</p></div>
       <div class="card w"><span class="tag op">Operator</span><h3>Ticker</h3><p>Lopende tekstbalk, eventueel over je eigen PNG-ontwerp.</p></div>
       <div class="card w"><span class="tag">Dashboard</span><h3>Stream countdown</h3><p>Aftellen naar de start, als solo-bron te positioneren.</p></div>
-      <div class="card w"><span class="tag">Dashboard</span><h3>Lower thirds</h3><p>Losse naambalk of een complete roster om door te klikken.</p></div>
+      <div class="card w"><span class="tag">Dashboard</span><h3>Lower thirds</h3><p>Eén lijst met namen voor links en rechts, of een losse naambalk.</p></div>
       <div class="card w"><span class="tag">Dashboard</span><h3>F1 timing</h3><p>Timing tower via MultiViewer of handmatig ingevoerd.</p></div>
+      <div class="card w"><span class="tag op">Show</span><h3>Onderbalk</h3><p>Klok, datum, onderwerp en lopende tekst in één balk, met ruimte voor een kijkersbericht of “hierna”.</p></div>
+      <div class="card w"><span class="tag op">Show</span><h3>Programma en hierna</h3><p>Het programma als kaarten, of het volgende onderdeel met aftelklok op één regel.</p></div>
+      <div class="card w"><span class="tag op">Show</span><h3>Uitslag</h3><p>Top 3 of klassement, live van ISU Results of zelf ingevuld.</p></div>
+      <div class="card w"><span class="tag op">Show</span><h3>Titel</h3><p>Een titel over het hele beeld, met eigen bewegende achtergrond.</p></div>
       <div class="card w"><span class="tag">Dashboard</span><h3>Bericht</h3><p>Pauze- of mededelingsscherm, in één klik in beeld.</p></div>
       <div class="card w"><span class="tag">Dashboard</span><h3>Eigen overlays</h3><p>Ontwerp als PNG plus live velden, beschreven in JSON.</p></div>
     </div>
@@ -641,7 +680,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         <thead><tr><th>Scherm</th><th>Adres</th><th>Voor</th></tr></thead>
         <tbody>
           <tr><td><b>Dashboard</b></td><td><code>http://localhost:2014/control</code></td><td>Mac of pc: project, widgets, instellingen</td></tr>
-          <tr><td><b>Operator</b></td><td><code>http://&lt;ip-van-je-computer&gt;:2014/operator</code></td><td>iPad of iPhone op hetzelfde netwerk</td></tr>
+          <tr><td><b>Show</b></td><td><code>http://&lt;ip-van-je-computer&gt;:2014/show</code></td><td>Bedienen: Mac, iPad of iPhone op hetzelfde netwerk</td></tr>
+          <tr><td><b>Lopende tekst</b></td><td><code>http://&lt;ip-van-je-computer&gt;:2014/ticker</code></td><td>Alleen de regels van de ticker, via de QR-code</td></tr>
           <tr><td><b>Render</b></td><td><code>http://127.0.0.1:2014/render</code></td><td>OBS Browser Source / vMix Web Browser</td></tr>
         </tbody>
       </table>
@@ -671,7 +711,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <details><summary>Poort 2014 is al in gebruik.</summary><p>Er draait waarschijnlijk al een ProVerlay-instantie. Sluit die af, of kies in de app een andere poort via <b>Voorkeuren</b> (vanaf de broncode: de omgevingsvariabele <code>PORT</code>). Op Windows met Hyper-V, WSL of Docker kan Windows de poort ook zelf gereserveerd hebben; <code>netsh interface ipv4 show excludedportrange protocol=tcp</code> toont welke poorten bezet zijn.</p></details>
     <details><summary>Eén render voor alles, of een bron per graphic?</summary><p>Gebruik waar het kan één gecombineerde <code>/render</code>: dat kost het minste geheugen. Wil je een graphic los positioneren of op een eigen laag zetten, kopieer dan de solo-URL via het link-icoon op de kaart (<code>/render?graphic=…</code>).</p></details>
     <details><summary>Werkt ProVerlay op Windows?</summary><p>Ja, als beta. Download <a href="https://github.com/Ferrywell/ProVerlay/releases/latest/download/ProVerlay-win-x64-setup.exe">ProVerlay-win-x64-setup.exe</a> (Windows 10/11, 64-bit): de installer zet de app alleen voor jouw account neer, zonder beheerdersrechten. Omdat hij nog niet ondertekend is, waarschuwt SmartScreen; kies <b>Meer informatie</b> → <b>Toch uitvoeren</b>. ProVerlay staat daarna in het systeemvak naast de klok. Nieuwe projecten gebruiken het meegeleverde lettertype Inter, dus je graphics zien er in OBS en vMix op Windows precies zo uit als op de Mac. De server draait daarnaast op elk systeem met Node.js via <code>npm start</code>.</p></details>
-    <details><summary>Heb ik internet nodig tijdens de show?</summary><p>Nee. Alles draait lokaal op je computer en je eigen netwerk. Alleen de F1 timing tower in live-modus heeft MultiViewer nodig.</p></details>
+    <details><summary>Heb ik internet nodig tijdens de show?</summary><p>Nee. Alles draait lokaal op je computer en je eigen netwerk. Alleen live gegevens van buiten, zoals Google Sheets en ISU Results, hebben internet nodig. Valt dat weg, dan blijft het laatst bekende staan.</p></details>
     <details><summary>Kan ik een show meenemen naar een andere computer?</summary><p>Ja. Exporteer het actieve project als <code>.proverlay</code>-bestand en importeer het op de andere machine. Assets, fonts en instellingen gaan mee.</p></details>
     <details><summary>Kan ik mijn eigen ontwerp gebruiken?</summary><p>Ja. Exporteer je ontwerp als PNG, importeer het via <i>Create from design</i> en zet er met de editor live tekstvelden op voor score, namen of klok.</p></details>
   </div>

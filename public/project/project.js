@@ -1,13 +1,11 @@
 import { sharedSocket } from '/public/shared/connection.js'
-import { hexFromColor, hexToColor } from '/public/shared/client.js'
+import { createBrandPage } from '/public/project/brand-page.js'
 import { showToast, withPending } from '/public/shared/toast.js'
 
 const projectTitle = document.getElementById('project-title')
-const brandForm = document.getElementById('brand-form')
+const brandPage = createBrandPage(document.getElementById('brand'))
 const brandPreset = document.getElementById('brand-preset')
-const assetList = document.getElementById('asset-list')
 const designList = document.getElementById('design-list')
-const assetUpload = document.getElementById('asset-upload')
 const designUpload = document.getElementById('design-upload')
 const projectStatus = document.getElementById('project-status')
 const canvasForm = document.getElementById('canvas-form')
@@ -62,18 +60,12 @@ async function loadAssets() {
     if (!res.ok) throw new Error('Failed to load assets')
     const assets = await res.json()
     const designs = assets.filter((a) => /^design-/i.test(a.filename))
-    const files = assets.filter((a) => !/^design-/i.test(a.filename))
-
-    assetList.innerHTML = files.length
-      ? files.map(assetRow).join('')
-      : '<li class="project-status">No assets yet — upload PNGs or fonts.</li>'
 
     designList.innerHTML = designs.length
       ? designs.map(assetRow).join('')
       : '<li class="project-status">No design references yet.</li>'
   } catch (err) {
-    assetList.innerHTML = `<li class="project-status is-error">${err.message}</li>`
-    designList.innerHTML = ''
+    designList.innerHTML = `<li class="project-status is-error">${escapeHtml(err.message)}</li>`
   }
 }
 
@@ -93,12 +85,6 @@ async function uploadAsset(file, { design = false } = {}) {
     setStatus(err.message, 'error')
   }
 }
-
-assetUpload?.addEventListener('change', async () => {
-  const file = assetUpload.files?.[0]
-  await uploadAsset(file)
-  assetUpload.value = ''
-})
 
 designUpload?.addEventListener('change', async () => {
   const file = designUpload.files?.[0]
@@ -191,21 +177,6 @@ canvasForm?.addEventListener('submit', async (event) => {
   }
 })
 
-function fillBrandForm(state) {
-  if (!brandForm) return
-  const brand = state.brand || {}
-  const colors = brand.colors || {}
-  brandForm.brandName.value = brand.name || ''
-  brandForm.fontFamily.value = brand.fontFamily || ''
-  brandForm.fontUrl.value = brand.fontUrl || ''
-  brandForm.fontSize.value = state.settings?.fontSize ?? 2.2
-  brandForm.primary.value = hexFromColor(colors.primary || '#007aff')
-  brandForm.secondary.value = hexFromColor(colors.secondary || '#5856d6')
-  brandForm.text.value = hexFromColor(colors.text || '#1d1d1f')
-  brandForm.background.value = hexFromColor(colors.background || '#ffffff')
-  if (brandPreset) brandPreset.value = state.brandId || ''
-}
-
 async function loadBrandPresets(state) {
   if (!brandPreset) return
   const res = await fetch('/api/brands')
@@ -232,40 +203,7 @@ brandPreset?.addEventListener('change', async () => {
   try {
     const res = await fetch(`/api/brands/${brandPreset.value}/apply`, { method: 'POST' })
     if (!res.ok) throw new Error('Failed to apply preset')
-    const state = await fetch('/api/state').then((r) => r.json())
-    fillBrandForm(state)
     setStatus('Preset applied', 'success')
-    setTimeout(() => setStatus(''), 2000)
-  } catch (err) {
-    setStatus(err.message, 'error')
-  }
-})
-
-brandForm?.addEventListener('submit', async (event) => {
-  event.preventDefault()
-  const data = new FormData(brandForm)
-  setStatus('Saving branding…')
-  try {
-    const res = await fetch('/api/state', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        brand: {
-          name: data.get('brandName'),
-          fontFamily: data.get('fontFamily'),
-          fontUrl: data.get('fontUrl'),
-          colors: {
-            primary: hexToColor(data.get('primary')),
-            secondary: hexToColor(data.get('secondary')),
-            text: hexToColor(data.get('text')),
-            background: hexToColor(data.get('background'), 0.78)
-          }
-        },
-        settings: { fontSize: Number(data.get('fontSize')) }
-      })
-    })
-    if (!res.ok) throw new Error('Save failed')
-    setStatus('Branding saved', 'success')
     setTimeout(() => setStatus(''), 2000)
   } catch (err) {
     setStatus(err.message, 'error')
@@ -295,8 +233,7 @@ async function loadActiveProject() {
   fillCanvasForm(state.settings)
   updateTitle(state)
   await loadBrandPresets(state)
-  fillBrandForm(state)
-  await Promise.all([loadAssets(), loadCustomCss()])
+  await Promise.all([brandPage.sync(state), loadAssets(), loadCustomCss()])
 }
 
 function updateTitle(state) {
@@ -604,8 +541,9 @@ if (socket) {
         showToast('The active project changed. Unsaved custom CSS was discarded.', { type: 'warning' })
       }
       loadActiveProject().catch((err) => setStatus(err.message, 'error'))
-    } else if (state.projectName) {
-      updateTitle(state)
+    } else if (projectId) {
+      void brandPage.sync(state)
+      if (state.projectName) updateTitle(state)
     }
   })
 }
