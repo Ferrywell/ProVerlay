@@ -1,13 +1,18 @@
 import {
+  DESK_SIDES,
   SCORE_TYPES,
+  deskSide,
   formatCountdown,
   formatScoreClock,
   graphicLabel,
   graphicsOf,
   imageItems,
   imageLabel,
+  inPicture,
   isClockRunning,
   periodLabel,
+  programmeLate,
+  programmeNext,
   quizQuestions,
   rosterEntries,
   tickerCurrentText,
@@ -19,6 +24,8 @@ import {
  *   name_<key>, onair_<key>, solo_<key>
  *   score_<key>_home / _away, code_<key>_home / _away, clock_<key>, clock_<key>_running, period_<key>
  *   countdown_<key>, ticker_<key>_current, ticker_<key>_enabled,
+ *   ready_<key>_left / _right, live_<key>_left / _right (Lower thirds widget),
+ *   next_time, next_title, next_name, next_in, late_title, late_minutes (programme),
  *   speaker_<key>_name / _title, quiz_<key>_question / _revealed, message_<key>, image_<key>_name
  */
 export function getVariableDefinitions(state, keys) {
@@ -27,6 +34,12 @@ export function getVariableDefinitions(state, keys) {
     project_id: { name: 'Active project id' },
     graphic_count: { name: 'Number of graphics in the project' },
     visible_count: { name: 'Number of graphics on the combined output' },
+    next_time: { name: 'Programme: time of the next item' },
+    next_title: { name: 'Programme: title of the next item' },
+    next_name: { name: 'Programme: second line of the next item' },
+    next_in: { name: 'Programme: time until the next item' },
+    late_title: { name: 'Programme: item that should have started' },
+    late_minutes: { name: 'Programme: minutes “Not yet” moves it' },
   }
   for (const g of graphicsOf(state)) {
     const k = keys.get(g.id)
@@ -55,6 +68,11 @@ export function getVariableDefinitions(state, keys) {
       defs[`quiz_${k}_revealed`] = { name: `${label}: answer revealed` }
     } else if (g.type === 'message') {
       defs[`message_${k}`] = { name: `${label}: text` }
+    } else if (g.type === 'lowerThirds') {
+      for (const { id, label: side } of DESK_SIDES) {
+        defs[`ready_${k}_${id}`] = { name: `${label}: ready ${side.toLowerCase()}` }
+        defs[`live_${k}_${id}`] = { name: `${label}: on air ${side.toLowerCase()}` }
+      }
     } else if (g.type === 'image') {
       defs[`image_${k}_name`] = { name: `${label}: active image name` }
     }
@@ -64,7 +82,16 @@ export function getVariableDefinitions(state, keys) {
 
 /** Variables that change with time while a clock or countdown runs. */
 export function getTimeVariableValues(state, keys, nowMs) {
-  const values = {}
+  const next = programmeNext(state, nowMs)
+  const late = programmeLate(state, nowMs)
+  const values = {
+    next_time: next ? next.time.slice(0, 5) : '',
+    next_title: String(next?.title ?? ''),
+    next_name: String(next?.sub ?? ''),
+    next_in: next ? formatCountdown(next.startMs, 'mm:ss', nowMs) : '',
+    late_title: String(late?.item.title ?? ''),
+    late_minutes: late?.minutes ?? 0,
+  }
   for (const g of graphicsOf(state)) {
     const k = keys.get(g.id)
     if (SCORE_TYPES.includes(g.type)) values[`clock_${k}`] = formatScoreClock(g, nowMs)
@@ -82,13 +109,13 @@ export function getVariableValues(state, keys, nowMs) {
     project_name: String(state?.client?.name || state?.projectId || ''),
     project_id: String(state?.projectId || ''),
     graphic_count: graphics.length,
-    visible_count: graphics.filter((g) => g.visible).length,
+    visible_count: graphics.filter((g) => inPicture(state, g)).length,
   }
   for (const g of graphics) {
     const k = keys.get(g.id)
     const d = g.data || {}
     values[`name_${k}`] = graphicLabel(g)
-    values[`onair_${k}`] = Boolean(g.visible)
+    values[`onair_${k}`] = inPicture(state, g)
     values[`solo_${k}`] = Boolean(g.soloVisible)
     if (SCORE_TYPES.includes(g.type)) {
       values[`code_${k}_home`] = String(d.homeCode ?? '')
@@ -110,6 +137,12 @@ export function getVariableValues(state, keys, nowMs) {
       values[`quiz_${k}_revealed`] = Boolean(d.revealed)
     } else if (g.type === 'message') {
       values[`message_${k}`] = String(d.text ?? '')
+    } else if (g.type === 'lowerThirds') {
+      for (const { id } of DESK_SIDES) {
+        const side = deskSide(g, id)
+        values[`ready_${k}_${id}`] = String(side.ready?.name ?? '')
+        values[`live_${k}_${id}`] = side.onAir ? String(d[id]?.name ?? '') : ''
+      }
     } else if (g.type === 'image') {
       const img = imageItems(g).find((item) => item.id === d.activeImageId)
       values[`image_${k}_name`] = img ? imageLabel(img) : ''

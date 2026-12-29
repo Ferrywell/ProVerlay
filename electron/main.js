@@ -303,7 +303,7 @@ function createMainWindow() {
   const win = new BrowserWindow(options)
   if (!IS_MAC) captionWindows.add(win)
   win.once('ready-to-show', () => win.show())
-  win.loadURL(`${baseUrl()}/control`)
+  win.loadURL(`${baseUrl()}/show`)
   win.on('close', (event) => {
     if (quitting) return
     // Closing hides to the tray; the server keeps serving OBS/vMix.

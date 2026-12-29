@@ -73,6 +73,11 @@ ignored):
 
 Data source keys stored in `project.json` (see [DATA-SOURCES.md](DATA-SOURCES.md)):
 `dataSources[]`, `variables`, `variableSource`, `sourceVariables`, `dataSettings`.
+`programme` holds what comes next: `{ items: [{ id, time, title, sub, enabled }], label, timeLabel,
+countdownLabel, timeSeconds, countdownSeconds, finalMinutes }`. It is the only source for "up next"
+graphics; which item is next, the countdown and the alternation follow from the clock
+(`public/shared/programme.js`), so nothing is written to the state when an item starts. `time` is a
+time of day (`HH:MM` or `HH:MM:SS`), so a programme cannot run past midnight.
 A bound widget has `data.dataBinding = { sourceId, columns }`. Source files and
 caches live in `projects/<id>/data-sources/` and travel with export, import and
 duplicate.
@@ -104,6 +109,14 @@ and can be renamed freely.
 | `clock` | format (`12H` / `24H`) |
 | `countdown` | seconds, running, format |
 | `image` | images[] (`{ id, src, name, alt }`, src = asset file name), activeImageId, variant (`free` / `lowerThirdSlot` / `fullScreen`), size (`{ mode: original \| fitWidth \| fitCanvas \| percent, percent }`), autoHideMs, rotation (`{ enabled, intervalMs }`). Old `{ src, alt }` widgets are migrated on load to a one-image list (`server/imageMigration.js`) |
+| `infoBar` | panel (`none`, `message`, `next`), time, date, topic, messages[] (`{ id, text, enabled }`, as in `customTicker`), separator, speed (px/s), message, uppercase, crossfadeMs, yieldTo[] (ids of widgets the bar makes way for), colors (empty = brand color). See `public/shared/info-bar.js` |
+| `upNext` | scale (% of a strip 56 px high on a 1920 canvas), crossfadeMs, colors, placementFree. Content and texts come from `programme`. See `public/shared/up-next.js` |
+| `streamCountdown` | targetDateTime, format, hideWhenExpired, design (`plain` / `card`); for the card also text, label, logo, lineMinutes, scale (% of 906 × 861 px on a 1920 canvas), colors. See `public/shared/countdown-card.js` |
+| `programmeBoard` | title, show (`upcoming` / `first`), count (1–6), logo (image in the project assets), scale (% of 1528 × 774 px on a 1920 canvas), colors, background, backgroundIn, backgroundOut (see `results`). Items come from `programme`. See `public/shared/programme-board.js` |
+| `results` | source (`isu` / `manual`), event (ISU event id, or `TEST` for the made-up results of `server/demoResults.js`), list (`competition:<number>` / `standings:<name>`), status (`auto` / `provisional` / `final`), count (1–10), language (`en` / `nl`), manual (title, sub, label, rows `{ 1: { name, country, value } }`), scale (%), colors. See `public/shared/results.js`. Live rows are fetched by `server/isuResults.js` (every 10 s on air, 60 s off air), sent as the `resultsUpdate` socket event and never stored; `GET /api/results`, `/api/results/events` and `/api/results/events/:event`, background, backgroundIn, backgroundOut (`.webm` files in the project assets, or empty for transparent) |
+| `lowerThirds` | people `[{ id, name, role }]`, delay (frames the right side comes in later and goes out earlier), font, roleCaps (show the role in capitals; the list keeps what was typed), left / right `{ src, layers, personId, liveId, name, role, on, take }` |
+| `titleCard` | title (one line per line), uppercase, font, scale (%), colors, background, backgroundIn, backgroundOut |
+| `motion` | src (Lottie `.json` in the project assets), fields[] (`{ layer, text }`, texts for the operator card), overrides (`{ [layer name]: { text, fontFamily, fontWeight, fontSize, color, color2, x, y, hidden } }`, `null` = as designed), speed, placement (`{ x, y, scale }`, px and %). See `public/shared/motion.js` for markers and the `proverlay.grow` extension |
 | `matchScoreboard` | home/away codes & scores, FIFA clock, layout strip |
 | `f1Timing` | drivers/session, MultiViewer or manual (experimental, see below) |
 | `hockeyScorebug` | home/away codes & scores & colors, quarter countdown clock + SVG ring |
@@ -133,6 +146,7 @@ that are live together do not overlap:
 |------|---------|
 | `matchScoreboard`, `hockeyScorebug` | `top-center` (alternatives for one show) |
 | `streamCountdown` | `center` |
+| `programmeBoard`, `results`, `titleCard` | full screen, not placed |
 | `customTicker` | `bottom-full` |
 | `message` | `custom` at x 50 %, y 82 % (bottom center, above the ticker) |
 | `lowerThird`, `lowerThirdShow` | `bottom-left` |
@@ -146,7 +160,9 @@ Existing widgets keep their stored position.
 
 | Path | Description |
 |------|-------------|
-| `/` | UA redirect: `mobile`/`tablet` → `/operator`, `desktop` → `/control` (`?view=` overrides) |
+| `/` | UA redirect: → `/show` on every device (`?view=control` or `operator` overrides) |
+| `/show` | Run the show: list and controls, one responsive page |
+| `/ticker` | Only the running text (info bar, ticker); what the QR code opens |
 | `/control` | Desktop dashboard |
 | `/operator` | Multi-widget operator (`?focus=<id>` highlights one widget) |
 | `/operate` | Single-widget operate view (`?graphic=<id>` or `/operate/<id>`) |
@@ -199,7 +215,7 @@ other. Errors are JSON: `{ "error": "message" }`.
 | POST | `/api/f1/:id/import-drivers` | | Copy the MultiViewer grid into `data.drivers` |
 | POST | `/api/system/open-multiviewer` | | Try to open the MultiViewer app locally |
 | GET | `/api/device` | | Device class from the User-Agent |
-| GET | `/api/network` | | LAN URLs for operator/control/render |
+| GET | `/api/network` | | LAN URLs for show/operator/control/render |
 
 Widget types accepted by `POST /api/graphics`: `matchScoreboard`,
 `hockeyScorebug`, `customTicker`, `streamCountdown`, `lowerThird`,
@@ -232,6 +248,41 @@ the `dataSourcesStatus` socket event (same body as `GET /api/data-sources`).
 these routes only and ignored in a `PATCH /api/state` body. `variables` may also be
 patched there.
 
+### REST — groups and Clear
+
+`state.groups` is a list of `{ id, name, hidden, keep }`; a widget is in one through `graphic.group`. A project
+without `groups` has one group, `dsk`. `hidden` keeps the group out of the picture while its widgets stay
+`visible`; `keep` leaves it alone on Clear.
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| GET / POST | `/api/groups` | `{ name }` | List / add |
+| PATCH / DELETE | `/api/groups/:id` | `{ name?, keep?, hidden?: true \| false \| 'toggle' }` | Edit / remove (409 while hidden with widgets on air) |
+| POST | `/api/graphics/:id/move` | `{ group?, before? }` | Other group and/or place in the list (409 if that would change the picture) |
+| POST | `/api/clear` | | Everything off air except groups with `keep` |
+| POST | `/api/clear/undo` | | Put back, up to 60 s later, once |
+
+### REST — programme
+
+Every route answers with the whole programme. `programme` is ignored in a `PATCH /api/state` body.
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| GET | `/api/programme` | | Items in order of time, with the settings |
+| PATCH | `/api/programme` | `{ label?, timeLabel?, countdownLabel?, timeSeconds?, countdownSeconds?, finalMinutes?, nowLabel?, nowSeconds? }` | Texts and timing |
+| POST | `/api/programme/items` | `{ time, title, sub?, enabled? }` | Add an item (201) |
+| POST | `/api/programme/import` | `{ sourceId, columns: { time, title, sub? } }` | Replace the list by the rows of a data source (once, not linked) |
+| PATCH | `/api/programme/items/:id` | `{ time?, title?, sub?, enabled? }` | Edit an item |
+| DELETE | `/api/programme/items/:id` | | Remove an item |
+| POST | `/api/programme/items/:id/start` | | Start this item now. Sets `run` (the day), and `planned` / `started` on the items |
+| POST | `/api/programme/undo` | | Undo the last start, once |
+| POST | `/api/programme/reset` | | Back to the planned times (also by itself on the next day) |
+| POST | `/api/programme/shift` | `{ minutes, from? }` | Move every item that still has to start; with `from` (item id) that item and everything after it |
+| POST | `/api/graphics/:id/lower-thirds/people` | `{ people: [{ name, role? }] }` | Lower thirds widget: add people (201) |
+| PATCH / DELETE | `/api/graphics/:id/lower-thirds/people/:person` | `{ name?, role? }` | Correct (also on air) or remove |
+| POST | `/api/graphics/:id/lower-thirds/ready` | `{ left?: personId, right?: personId }` | Make somebody ready |
+| POST | `/api/graphics/:id/lower-thirds/take` | `{ on?: ["left", "right"], off?: [] }` | Put sides on or off air in one step |
+
 ### REST — debug
 
 | Method | Path | Description |
@@ -258,7 +309,10 @@ is logged with its result and the client that sent it (Referer page, or Companio
 | GET | `/api/projects/active/export` | Download the active project as `.proverlay` (zip, includes `custom.css`) |
 | POST | `/api/projects/import` | multipart `file` (`.proverlay`) → new, inactive project (201) |
 | GET | `/api/projects/:id/assets` | List assets |
-| POST | `/api/projects/:id/assets` | multipart `file` → upload an asset |
+| POST | `/api/projects/:id/assets` | multipart `file` → upload an asset. A file with the same name is replaced; the old one goes to `<dataDir>/trash/assets-<id>/` |
+| DELETE | `/api/projects/:id/assets/:file` | Move an asset to that trash folder. **409** `{ error, usedIn }` while the active project uses it, unless `?force=1` |
+| POST | `/api/brand/follow` | `{ id? }` → one widget, or all, follow the brand. Returns `{ changed, undo: [{ id, data }] }` |
+| GET | `/api/outputs` | Open render pages: `[{ label, preview, filter }]` |
 | POST | `/api/projects/:id/analyze-image` | multipart PNG/WebP → region analysis (compose) |
 | POST | `/api/projects/:id/compose-widget` | Create a widget from a composed PNG |
 | GET | `/projects/:id/assets/<file>` | Serve an asset (static, `nosniff`; SVG files get a sandbox CSP so a script inside one never runs) |
@@ -330,6 +384,10 @@ message naming the field:
 
 - Bodies must be JSON objects; `__proto__`, `constructor` and `prototype`
   keys are rejected anywhere in a payload.
+- `brand.files` holds `logo`, `logoOnBrand`, `background`, `backgroundIn` and `backgroundOut` (file names
+  in the project assets); `brand.colors.secondary2` is optional. A widget follows a brand file or font when
+  its field holds `@brand` (empty = none), and a brand color when its own color is empty. The render
+  resolves this with `withBrand` in `public/shared/brand.js`.
 - `PATCH /api/state` accepts only `version`, `client`, `brandId`, `brand`,
   `settings` and `graphics` (array of graphics with string `id`/`type`,
   unique ids). `projectId`/`serverNow` are ignored. For compatibility a

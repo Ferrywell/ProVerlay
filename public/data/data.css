@@ -288,6 +288,311 @@ h3 {
 @media (max-width: 900px) {
   .data-grid,
   .source-add {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .data-grid > * {
+    min-width: 0;
+  }
+}
+
+/* ── Show data: the lists and texts of the widgets ────────────────── */
+
+.prepare__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pv-space-sm);
+}
+
+.prepare__notes {
+  margin: var(--pv-space-2xs) 0 0;
+  color: var(--pv-text-secondary);
+}
+
+.prepare__notes.is-warning,
+.show-table__note td {
+  color: var(--pv-warning);
+}
+
+#only-notes[aria-pressed='true'] {
+  background: var(--pv-accent-tint);
+  color: var(--pv-accent);
+}
+
+.prepare {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--pv-space-xl);
+  margin-top: var(--pv-space-md);
+}
+
+.list-tabs {
+  position: relative; /* keeps the hidden texts inside the scrolling row */
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.list-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-xs);
+  min-height: 48px;
+  padding: 0.4rem 0.8rem;
+  border: 0;
+  border-radius: var(--pv-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.list-tab__name {
+  flex: 1;
+}
+
+.list-tab__count {
+  color: var(--pv-text-secondary);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-tab__notes {
+  padding: 0.05rem 0.5rem;
+  border: 1.5px solid var(--pv-warning);
+  border-radius: 999px;
+  color: var(--pv-warning);
+  font-size: 0.8rem;
+}
+
+.list-tab__fine {
+  color: var(--pv-text-secondary);
+}
+
+.list-tab--check {
+  margin-top: var(--pv-space-sm);
+  box-shadow: inset 0 0 0 1px var(--pv-border-strong);
+}
+
+.list-tab[aria-selected='true'] {
+  background: var(--pv-accent-tint);
+}
+
+.list-tab:focus-visible {
+  outline: 2px solid var(--pv-accent);
+}
+
+.spreadsheets__summary {
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.spreadsheets__summary span {
+  color: var(--pv-text-secondary);
+  font-weight: 400;
+}
+
+.spreadsheets__grid {
+  padding: var(--pv-space-md) 0 0;
+}
+
+.show-table tbody tr.show-table__note {
+  border-top: 0;
+}
+
+.show-table__note td {
+  padding: 0 0.85rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+/* ── Show check ───────────────────────────────────────────────── */
+
+.checks {
+  margin: var(--pv-space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checks li {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-sm);
+  min-height: 60px;
+  border-top: 0.5px solid var(--pv-separator);
+}
+
+.checks div {
+  flex: 1;
+  min-width: 0;
+}
+
+.checks p {
+  margin: 0;
+  color: var(--pv-text-secondary);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.checks__sign {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pv-gray-fill);
+  font-weight: 700;
+}
+
+.checks__sign.is-look {
+  background: var(--pv-warning-tint);
+  color: var(--pv-warning);
+}
+
+@media (max-width: 900px) {
+  .prepare {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pv-space-md);
+  }
+
+  .list-tabs {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: var(--pv-space-2xs);
+  }
+
+  .list-tab {
+    flex-shrink: 0;
+    background: var(--pv-gray-fill);
+  }
+
+  .list-tab--check {
+    order: -1;
+    margin: 0;
+  }
+}
+
+.show-table-wrap {
+  overflow-x: auto;
+}
+
+.show-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.show-table th {
+  padding: 0.35rem 0.5rem;
+  color: var(--pv-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.show-table tbody th {
+  color: inherit;
+  font-size: inherit;
+}
+
+.show-table td {
+  padding: 0.2rem 0.25rem;
+}
+
+.show-table tbody tr {
+  border-top: 0.5px solid var(--pv-separator);
+}
+
+.show-table input[type='text'],
+.show-table textarea {
+  width: 100%;
+  min-width: 7rem;
+  min-height: 40px;
+  padding: 0.4rem 0.6rem;
+  border: 0.5px solid transparent;
+  border-radius: var(--pv-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.show-table input[type='text']:not([readonly]):hover,
+.show-table input[type='text']:focus,
+.show-table textarea:hover,
+.show-table textarea:focus,
+.show-table__new input[type='text'] {
+  border-color: var(--pv-border-strong);
+  background: var(--pv-bg-solid);
+}
+
+.show-table input[data-key='time'] {
+  min-width: 5.5rem;
+  max-width: 7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.show-table__check {
+  width: 2.5rem;
+}
+
+.show-table__end {
+  width: 5.5rem;
+  text-align: right;
+}
+
+.show-table__label {
+  color: var(--pv-text-secondary);
+  white-space: nowrap;
+}
+
+/* On a phone every row is a small block: nothing falls off the screen */
+@media (max-width: 600px) {
+  .show-table--rows,
+  .show-table--rows tbody {
+    display: block;
+  }
+
+  .show-table--rows thead {
+    display: none;
+  }
+
+  .show-table--rows tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0.3rem 0;
+  }
+
+  .show-table--rows td {
+    flex: 1 1 58%;
+    min-width: 0;
+    padding: 0.1rem;
+  }
+
+  .show-table--rows td:has([data-key='time']) {
+    flex: 0 0 5.25rem;
+  }
+
+  .show-table--rows .show-table__check {
+    flex: 0 0 2.25rem;
+  }
+
+  .show-table--rows .show-table__end {
+    flex: 0 0 auto;
+    width: auto;
+    margin-left: auto;
+  }
+
+  .show-table--rows .show-table__note td {
+    flex-basis: 100%;
+    padding: 0 0.7rem 0.3rem;
+  }
+
+  .show-table--rows input[type='text'] {
+    min-width: 0;
   }
 }

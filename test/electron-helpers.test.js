@@ -90,16 +90,16 @@ test('pickOperatorUrl prefers a 192.168 LAN address and falls back to 127.0.0.1'
   const network = {
     urls: {
       lan: [
-        { ip: '100.101.1.2', path: 'operator', url: 'http://100.101.1.2:2014/operator' },
+        { ip: '100.101.1.2', path: 'show', url: 'http://100.101.1.2:2014/show' },
         { ip: '10.0.0.5', path: 'control', url: 'http://10.0.0.5:2014/control' },
-        { ip: '10.0.0.5', path: 'operator', url: 'http://10.0.0.5:2014/operator' },
-        { ip: '192.168.1.20', path: 'operator', url: 'http://192.168.1.20:2014/operator' }
+        { ip: '10.0.0.5', path: 'show', url: 'http://10.0.0.5:2014/show' },
+        { ip: '192.168.1.20', path: 'show', url: 'http://192.168.1.20:2014/show' }
       ]
     }
   }
-  assert.equal(pickOperatorUrl(network, 2014), 'http://192.168.1.20:2014/operator')
-  assert.equal(pickOperatorUrl({ urls: { lan: [] } }, 2602), 'http://127.0.0.1:2602/operator')
-  assert.equal(pickOperatorUrl(undefined, 2014), 'http://127.0.0.1:2014/operator')
+  assert.equal(pickOperatorUrl(network, 2014), 'http://192.168.1.20:2014/show')
+  assert.equal(pickOperatorUrl({ urls: { lan: [] } }, 2602), 'http://127.0.0.1:2602/show')
+  assert.equal(pickOperatorUrl(undefined, 2014), 'http://127.0.0.1:2014/show')
 })
 
 test('localUrlForPort uses the IPv4 loopback address (server listens on 0.0.0.0)', () => {

@@ -1,3 +1,4 @@
+import { noteGroups } from '/public/shared/groups-client.js'
 import { resolveOperateWidgetId } from '/public/shared/device.js'
 import {
   operateCardHtml,
@@ -9,6 +10,8 @@ import {
 import { escapeHtml } from '/public/shared/operate-ui.js'
 import { wireRenderPreviewLinks } from '/public/shared/render-preview.js'
 import { applyServerTimeFromState } from '/public/shared/server-time.js'
+import { followResults } from '/public/shared/results-client.js'
+import { setProgramme } from '/public/shared/programme-client.js'
 import { noteActiveProject } from '/public/shared/active-project.js'
 import { sharedSocket, wireConnectionState } from '/public/shared/connection.js'
 
@@ -34,7 +37,7 @@ function render() {
   }
   const graphic = getGraphic(widgetId)
   if (!graphic) {
-    renderMissing(`Widget <code>${escapeHtml(widgetId)}</code> not found in the active project. <a href="/control">Back to the Dashboard</a>`)
+    renderMissing(`Widget <code>${escapeHtml(widgetId)}</code> not found in the active project. <a href="/show">Back to Show</a>`)
     return
   }
 
@@ -52,8 +55,10 @@ function render() {
 
 function applyState(state) {
   applyServerTimeFromState(state)
+  noteGroups(state)
   noteActiveProject(state)
   currentState = state
+  setProgramme(state)
   render()
 }
 
@@ -65,6 +70,7 @@ wireRenderPreviewLinks(document, () => currentState?.settings)
 const socket = sharedSocket()
 wireConnectionState(socket, { pill: document.getElementById('connection-status'), controls: [root] })
 socket.on('stateChanged', applyState)
+followResults(socket, () => {}) // the cards read the results on every tick
 
 fetch('/api/state')
   .then((r) => r.json())

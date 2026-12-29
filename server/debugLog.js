@@ -157,7 +157,7 @@ export function describeStateChange(prev, next) {
   }
   const order = (s) => (s.graphics || []).map((g) => g.id).join(',')
   if (lines.length === 0 && order(prev) !== order(next)) lines.push({ message: 'Graphics reordered' })
-  for (const key of ['theme', 'brand', 'layout', 'variables', 'dataSettings']) {
+  for (const key of ['theme', 'brand', 'layout', 'variables', 'dataSettings', 'programme']) {
     if (JSON.stringify(prev[key]) !== JSON.stringify(next[key])) lines.push({ message: `Project setting "${key}" changed` })
   }
   return lines

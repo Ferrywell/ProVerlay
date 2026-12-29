@@ -1,40 +1,50 @@
 /**
- * One live vocabulary for every page:
- * - "ON AIR" badge (`.pill--on-air`) = visible on the combined /render output
- * - "Solo source" badge (`.pill--solo`) = visible on its own ?graphic= Browser Source
- * - Buttons: "Go live" (`.button--go-live`) / "Take off air" (`.button--gray`)
+ * One live vocabulary for every page, never by colour alone:
+ * - red + "LIVE" (`.pill--on-air`): on air, on the combined /render output. The
+ *   button on it is "Take off" (`.button--take-off`).
+ * - blue "Go live" (`.button--go-live`): press to put it on air; "Switch" when it
+ *   takes the place of another full screen graphic.
+ * - half circle + READY (`.pill--ready`), orange "Next: …" (`.pill--next`): lower thirds.
+ * - "Solo source" (`.pill--solo`): visible on its own ?graphic= Browser Source.
  */
 
-export const GO_LIVE_LABEL = 'Go live'
-export const TAKE_OFF_AIR_LABEL = 'Take off air'
+import { isFullScreen } from './full-screen.js'
 
-export function liveButtonLabel(visible) {
-  return visible ? TAKE_OFF_AIR_LABEL : GO_LIVE_LABEL
+export const GO_LIVE_LABEL = 'Go live'
+export const TAKE_OFF_AIR_LABEL = 'Take off'
+export const SWITCH_LABEL = 'Switch'
+export const LIVE_LABEL = 'LIVE'
+
+export function liveButtonLabel(visible, swap = false) {
+  return visible ? TAKE_OFF_AIR_LABEL : swap ? SWITCH_LABEL : GO_LIVE_LABEL
 }
 
 export function liveButtonClass(visible) {
-  return visible ? 'button--gray' : 'button--go-live'
+  return visible ? 'button--take-off' : 'button--go-live'
 }
 
-export function onAirBadgeHtml(visible, { bind = false } = {}) {
+/** On air, but its group is hidden (see groups.js): not in the picture. */
+export const HIDDEN_LABEL = 'ON, HIDDEN'
+
+export function onAirBadgeHtml(visible, { bind = false, hidden = false } = {}) {
   const bindAttr = bind ? ' data-bind="live-pill"' : ''
-  return `<span class="pill pill--on-air"${bindAttr} title="Visible on the combined /render output"${visible ? '' : ' hidden'}>ON AIR</span>`
+  return `<span class="pill pill--${hidden ? 'group-hidden' : 'on-air'}"${bindAttr} title="${hidden ? 'On, but its group is hidden' : 'Visible on the combined /render output'}"${visible ? '' : ' hidden'}>${hidden ? HIDDEN_LABEL : LIVE_LABEL}</span>`
 }
 
 /** Update a badge rendered by onAirBadgeHtml(…, { bind: true }). */
-export function syncOnAirBadge(badge, visible) {
+export function syncOnAirBadge(badge, visible, hidden = false) {
   if (!badge) return
-  badge.className = 'pill pill--on-air'
-  badge.textContent = 'ON AIR'
+  badge.className = `pill pill--${hidden ? 'group-hidden' : 'on-air'}`
+  badge.textContent = hidden ? HIDDEN_LABEL : LIVE_LABEL
   badge.hidden = !visible
 }
 
-/** Update a Go live / Take off air button in place (keeps extra classes like touch-btn). */
-export function syncLiveButton(button, visible) {
+/** Update a Go live / Take off button in place (keeps extra classes like touch-btn). */
+export function syncLiveButton(button, visible, swap = false) {
   if (!button) return
-  button.classList.remove('button--gray', 'button--live', 'button--go-live')
+  button.classList.remove('button--take-off', 'button--go-live')
   button.classList.add(liveButtonClass(visible))
-  button.textContent = liveButtonLabel(visible)
+  button.textContent = liveButtonLabel(visible, swap)
   button.setAttribute('aria-pressed', String(Boolean(visible)))
 }
 
@@ -57,13 +67,19 @@ function freePoint(graphic) {
 
 /**
  * On-air graphics that would sit on top of `graphic` when it goes live.
- * Deliberately simple: same anchor `position`, or two custom placements whose
- * anchor points are within a few percent of each other.
+ * Deliberately simple: the same anchor `position`, or
+ * two custom placements whose anchor points are within a few percent of each other.
+ * After Effects animations fill the canvas, so their position says nothing.
  */
+const CANVAS_TYPES = new Set(['lowerThirds', 'motion'])
 export function findOnAirOverlaps(graphic, graphics = []) {
   const overlaps = []
   for (const other of graphics) {
     if (!other || other.id === graphic.id || !other.visible) continue
+    if (isFullScreen(graphic) || isFullScreen(other)) {
+      continue // full screen graphics take turns (server/state.js)
+    }
+    if (CANVAS_TYPES.has(graphic.type) || CANVAS_TYPES.has(other.type)) continue
     if (graphic.position && graphic.position !== 'custom' && other.position === graphic.position) {
       overlaps.push({ graphic: other, where: POSITION_LABELS[graphic.position] || graphic.position })
       continue

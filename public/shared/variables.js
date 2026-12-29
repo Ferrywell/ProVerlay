@@ -115,6 +115,22 @@ const mapList = (list, fn) => (Array.isArray(list) ? list.map((item) => (item &&
 
 const RESOLVERS = {
   message: (d, r) => ({ ...d, text: r(d.text) }),
+  infoBar: (d, r) => ({
+    ...d,
+    ...Object.fromEntries(
+      ['time', 'date', 'topic', 'message'].map((key) => [key, r(d[key])])
+    ),
+    messages: mapList(d.messages, (m) => ({ ...m, text: r(m.text) }))
+  }),
+  programmeBoard: (d, r) => ({ ...d, title: r(d.title) }),
+  titleCard: (d, r) => ({ ...d, title: r(d.title) }),
+  streamCountdown: (d, r) => ({ ...d, text: r(d.text), label: r(d.label) }),
+  motion: (d, r) => ({
+    ...d,
+    overrides: Object.fromEntries(
+      Object.entries(d.overrides || {}).map(([layer, o]) => [layer, o && typeof o === 'object' ? { ...o, text: r(o.text) } : o])
+    )
+  }),
   lowerThird: (d, r) => ({ ...d, name: r(d.name), title: r(d.title), company: r(d.company) }),
   lowerThirdShow: (d, r) => ({
     ...d,

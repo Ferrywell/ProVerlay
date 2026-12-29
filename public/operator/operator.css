@@ -174,3 +174,8 @@ html.is-electron .op-section.is-live > .pv-group {
     grid-column: 1 / -1;
   }
 }
+
+.op-programme {
+  padding: var(--pv-space-sm) max(var(--pv-screen-margin), env(safe-area-inset-right)) 0
+    max(var(--pv-screen-margin), env(safe-area-inset-left));
+}

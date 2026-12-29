@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ProVerlay — Data</title>
+    <title>ProVerlay — Prepare</title>
     <meta name="color-scheme" content="light dark" />
     <script src="/public/shared/app-shell.js"></script>
     <link rel="icon" href="/public/shared/proverlay-logo.png" type="image/png" />
@@ -13,10 +13,27 @@
   </head>
   <body class="data-page">
     <header class="pv-app-header" data-section="data">
-      <div class="pv-app-header__title"><h1>Data</h1></div>
+      <div class="pv-app-header__title"><h1>Prepare</h1></div>
     </header>
 
     <main class="data-grid">
+      <section class="glass panel panel--wide" aria-labelledby="show-heading">
+        <div class="prepare__head">
+          <div>
+            <h2 id="show-heading">Names, texts and times</h2>
+            <p id="prepare-notes" class="prepare__notes" role="status"></p>
+          </div>
+          <button type="button" class="button button--secondary" id="only-notes" aria-pressed="false">Only what needs a look</button>
+        </div>
+        <div class="prepare">
+          <div id="list-tabs" class="list-tabs" role="tablist" aria-label="Lists"></div>
+          <div id="list-table" role="tabpanel"></div>
+        </div>
+      </section>
+
+      <details class="pv-details panel--wide" id="spreadsheets">
+        <summary class="pv-details__summary spreadsheets__summary">Get these from a spreadsheet, and variables <span id="spreadsheets-count"></span></summary>
+        <div class="data-grid spreadsheets__grid">
       <section class="glass panel panel--wide" aria-labelledby="sources-heading">
         <div class="panel-head">
           <h2 id="sources-heading">Data sources</h2>
@@ -98,6 +115,8 @@
           <button class="button button--secondary" type="submit">Save hosts</button>
         </form>
       </section>
+        </div>
+      </details>
     </main>
 
     <script src="/socket.io/socket.io.js"></script>

@@ -1,6 +1,9 @@
 import { sharedSocket } from '/public/shared/connection.js'
 import { isStripLayout, resolvePlacement, projectCanvas } from '/public/shared/canvas-layout.js'
 import { wireRenderPreviewLinks } from '/public/shared/render-preview.js'
+import { hiddenByGroup, noteGroups } from '/public/shared/groups-client.js'
+import { onAirBadgeHtml } from '/public/shared/on-air.js'
+import { isFullScreen } from '/public/shared/full-screen.js'
 
 const els = {
   canvas: document.getElementById('layout-canvas'),
@@ -34,6 +37,13 @@ const TYPE_LABELS = {
   quizShow: 'Quiz',
   message: 'Message',
   image: 'Image',
+  motion: 'Motion',
+  infoBar: 'Info bar',
+  upNext: 'Up next',
+  programmeBoard: 'Programme board',
+  results: 'Results',
+  titleCard: 'Title card',
+  lowerThirds: 'Lower thirds',
   clock: 'Clock',
   f1Timing: 'F1 timing',
   hockeyScorebug: 'Hockey scorebug'
@@ -84,7 +94,8 @@ function dragMeta(graphic) {
       note: 'The default lower third has a fixed spot. Upload a background PNG to place it freely.'
     }
   }
-  if (graphic.type === 'customTicker') return { mode: 'locked' }
+  if (isFullScreen(graphic)) return { mode: 'locked', note: 'Always covers the full picture.' }
+  if (graphic.type === 'customTicker' || graphic.type === 'infoBar' || graphic.type === 'lowerThirds') return { mode: 'locked' }
   if (graphic.position === 'bottom-full') return { mode: 'free', note: 'Position is "Bottom full width" — drag to switch to free placement.' }
   return { mode: 'free' }
 }
@@ -163,7 +174,7 @@ function renderLayers() {
             <span class="layout-layer__type">${escapeHtml(TYPE_LABELS[g.type] || g.type)}</span>
           </button>
           ${mode === 'locked' ? '<span class="layout-layer__lock" title="Fixed position">FIXED</span>' : ''}
-          ${g.visible ? '<span class="pill pill--on-air" title="Visible on the combined /render output">ON AIR</span>' : ''}
+          ${g.visible ? onAirBadgeHtml(true, { hidden: hiddenByGroup(g) }) : ''}
         </li>`
     })
     .join('')
@@ -511,6 +522,7 @@ document.addEventListener('keydown', async (event) => {
 /* ---------- state sync ---------- */
 
 function applyState(next) {
+  noteGroups(next)
   state = next
   applyCanvasSize()
   renderLayers()

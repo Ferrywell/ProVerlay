@@ -46,6 +46,20 @@ graphic, a renamed graphic or switching projects updates the dropdowns and prese
 | Message: set text (and show)                   | Message graphic, Text, Show                                     | Changes the text of a message graphic and optionally shows it (variables allowed in the text) |
 | Brand: set primary colour                      | Colour                                                          | Sets the project's primary brand colour                                                       |
 
+### Actions for a whole show
+
+| Action | Options | What it does |
+| --- | --- | --- |
+| Lower thirds: left / right on and off air | Lower thirds, Side (left, right, both), Mode | Toggle, on, off, or switch to who is ready |
+| Lower thirds: make somebody ready | Person, Side | Never changes what is on air |
+| Lower thirds: next / previous person ready | Lower thirds, Side, Direction | Steps through the list |
+| Info bar: bar only / viewer message / up next | Info bar, Variant | Changes only the right part of the bar |
+| Programme: move | Minutes (+/−) | Moves everything that still has to start |
+| Programme: not started yet | - | Moves the late item and everything after it |
+| Clear: everything off air | - | Groups that stay (DSK) are left alone |
+| Clear: put back | - | Up to a minute after Clear |
+| Group: show / hide / toggle | Group, Mode | Hides a whole group; its widgets stay on |
+
 ### Feedbacks
 
 | Feedback                         | True when                                                 |
@@ -57,6 +71,25 @@ graphic, a renamed graphic or switching projects updates the dropdowns and prese
 | Quiz: question on air            | This question is active and the quiz is on air            |
 | Quiz: answer revealed            | The correct answer is highlighted                         |
 | Ticker: message enabled          | The ticker message is enabled                             |
+
+For a whole show: lower thirds side on air (red), person ready (blue), person on air (red), somebody else is ready
+(striking colour: press Switch), info bar variant chosen, group hidden, programme item should have started.
+"Graphic on air" is off while the group of the graphic is hidden.
+
+### One Stream Deck for vMix and ProVerlay
+
+Add both connections in Companion: **ProVerlay** and **vMix**. Buttons of both can be on one page, and one button
+can do both.
+
+1. Drag the presets from **Show** (Clear, groups, programme) and **Lower thirds** to a page. Text and colours follow by
+   themselves; the text, colour and place of every button can be changed.
+2. Put the vMix buttons (Cut, Fade, inputs) next to them, from the vMix module's own presets.
+3. One press for both: open the button and add a second action from the other connection, for example the vMix cut to a
+   camera and "Lower thirds: left / right" with mode **Off air**.
+4. In vMix, ProVerlay is one browser input on an overlay channel that stays on. Bring graphics in and out with ProVerlay
+   buttons, not with the vMix overlay button: that one hides everything at once, without the exit animation.
+
+Red is on air, blue is ready.
 
 ### Variables
 
@@ -79,6 +112,10 @@ Companion shows the graphic name next to every variable.
 | `speaker_<id>_name`, `speaker_<id>_title`    | Active speaker of a lower-thirds roster                                 |
 | `quiz_<id>_question`, `quiz_<id>_revealed`   | Active quiz question, answer revealed                                   |
 | `message_<id>`                               | Text of a message graphic                                               |
+| `ready_<id>_left`, `ready_<id>_right`        | Who is ready on that side of the lower thirds                           |
+| `live_<id>_left`, `live_<id>_right`          | Who is on air on that side                                              |
+| `next_time`, `next_title`, `next_name`, `next_in` | Next programme item: time, title, second line, time left           |
+| `late_title`, `late_minutes`                 | Item that should have started, and the minutes "Not yet" moves it       |
 
 Clocks and countdowns are calculated in the module every quarter second from the clock data ProVerlay sends, so
 they tick without extra network traffic.

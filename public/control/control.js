@@ -1,3 +1,5 @@
+import { groupedGraphics, groupsOf } from '/public/shared/groups.js'
+import { clearButtonHtml, groupEyeHtml, groupRequest, hiddenByGroup, noteGroups, syncClearButton, takesOver, wireGroups } from '/public/shared/groups-client.js'
 import { toggleGraphic, toggleGraphicSolo, patchGraphic } from '/public/shared/client.js'
 import { detectClientDevice } from '/public/shared/device.js'
 import { createTickerMessage, migrateTickerMessages, enabledTickerTexts } from '/public/shared/ticker-messages.js'
@@ -22,6 +24,20 @@ import { clockOp, enqueue } from '/public/shared/operate-ui.js'
 import { diffPatch, isEmptyPatch } from '/public/shared/patch-diff.js'
 import { createFormSession, saveFormSession } from '/public/control/settings-form.js'
 import { createImagePanel } from '/public/control/image-panel.js'
+import { infoBarCard, infoBarVariantsHtml } from '/public/shared/operate-info-bar.js'
+import { fillLogoSelect } from '/public/control/logo-select.js'
+import { COUNTDOWN_CARD_COLORS, COUNTDOWN_CARD_SCALE, COUNTDOWN_LINE_MINUTES } from '/public/shared/countdown-card.js'
+import { BOARD_COLORS } from '/public/shared/programme-board.js'
+import { followResults } from '/public/shared/results-client.js'
+import { TITLE_COLORS } from '/public/shared/full-screen.js'
+import { RESULTS_COLORS } from '/public/shared/results.js'
+import { UP_NEXT_COLORS } from '/public/shared/up-next.js'
+import { createInfoBarPanel } from '/public/control/info-bar-panel.js'
+import { createLowerThirdsPanel } from '/public/control/lower-thirds-panel.js'
+import { DATA_LISTS } from '/public/shared/data-lists.js'
+import { currentProgramme } from '/public/shared/programme-client.js'
+import { createProgrammePanel, programmeStatus } from '/public/shared/programme-panel.js'
+import { createMotionPanel } from '/public/control/motion-panel.js'
 import { noteActiveProject } from '/public/shared/active-project.js'
 import { resolveGraphicVariables, variableContext } from '/public/shared/variables.js'
 import { wireRenderPreviewLinks } from '/public/shared/render-preview.js'
@@ -39,6 +55,7 @@ import { sharedSocket, wireConnectionState } from '/public/shared/connection.js'
 import { experimentalEnabled } from '/public/shared/experimental.js'
 import {
   findOnAirOverlaps,
+  onAirBadgeHtml,
   overlapWarningText,
   liveButtonClass,
   liveButtonLabel,
@@ -56,6 +73,13 @@ const TYPE_LABELS = {
   f1Timing: 'F1 timing',
   hockeyScorebug: 'Hockey scorebug',
   image: 'Image',
+  motion: 'Motion',
+  infoBar: 'Info bar',
+  upNext: 'Up next',
+  programmeBoard: 'Programme board',
+  results: 'Results',
+  titleCard: 'Title card',
+  lowerThirds: 'Lower thirds',
 }
 
 const COPY_ALL_RENDER_LABEL = 'Combined render URL'
@@ -66,7 +90,7 @@ const SOLO_TOGGLE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2
 
 // Decision A: iPadOS often reports as desktop UA — also gate by touch + width.
 if (detectClientDevice() !== 'desktop') {
-  window.location.replace('/operator')
+  window.location.replace('/show')
 }
 
 function wireGraphicsListActions() {
@@ -178,6 +202,13 @@ const quizCorrect = document.getElementById('quiz-correct')
 const quizCancel = document.getElementById('quiz-cancel')
 const transitionPanel = document.getElementById('transition-panel')
 const imagePanelEl = document.getElementById('image-panel')
+const infoBarPanelEl = document.getElementById('info-bar-panel')
+const upNextPanelEl = document.getElementById('up-next-panel')
+const programmeBoardPanelEl = document.getElementById('programme-board-panel')
+const resultsPanelEl = document.getElementById('results-panel')
+const titleCardPanelEl = document.getElementById('title-card-panel')
+const lowerThirdsPanelEl = document.getElementById('lower-thirds-panel')
+const motionPanelEl = document.getElementById('motion-panel')
 const dataBindingNotice = document.getElementById('data-binding-notice')
 const transitionIn = document.getElementById('transition-in')
 const transitionOut = document.getElementById('transition-out')
@@ -193,6 +224,13 @@ let currentState = null
 let projects = []
 let projectBusy = false
 let selectedGraphicId = null
+/** Selected instead of a widget: the programme, a list of its own in the right-hand panel. */
+const PROGRAMME = 'programme:list'
+/** Widgets that show the programme: it is right below their own controls. */
+const PROGRAMME_TYPES = new Set(['upNext', 'programmeBoard'])
+const programmeInspector = document.getElementById('programme-inspector')
+const programmeOpen = document.getElementById('programme-open')
+const operateDataLink = document.getElementById('operate-data-link')
 
 function setProjectStatus(message, type = '') {
   if (!projectStatus) return
@@ -387,16 +425,20 @@ function getSelectedGraphic() {
   return (currentState?.graphics || []).find((g) => g.id === selectedGraphicId) || null
 }
 
-function selectGraphic(id) {
+/** `operate`: also leave the settings of this widget. */
+function selectGraphic(id, { operate = false } = {}) {
   selectedGraphicId = id
+  if (sideStack) sideStack.scrollTop = 0
   const params = new URLSearchParams(window.location.search)
-  if (params.get('configure') && params.get('configure') !== id) {
+  if (params.get('configure') && (operate || params.get('configure') !== id)) {
     params.delete('configure')
     const qs = params.toString()
     window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname)
   }
   renderGraphics()
   refreshInspector()
+  // One column (narrow window): the controls are below the list
+  if (sideStack && sideStack.getBoundingClientRect().top > window.innerHeight * 0.7) sideStack.scrollIntoView({ block: 'start', behavior: 'smooth' })
 }
 
 function hideAllInspectorPanels() {
@@ -409,6 +451,14 @@ function hideAllInspectorPanels() {
   if (quizPanel) quizPanel.hidden = true
   if (transitionPanel) transitionPanel.hidden = true
   if (imagePanelEl) imagePanelEl.hidden = true
+  if (motionPanelEl) motionPanelEl.hidden = true
+  if (infoBarPanelEl) infoBarPanelEl.hidden = true
+  if (upNextPanelEl) upNextPanelEl.hidden = true
+  if (programmeBoardPanelEl) programmeBoardPanelEl.hidden = true
+  if (resultsPanelEl) resultsPanelEl.hidden = true
+  if (titleCardPanelEl) titleCardPanelEl.hidden = true
+  lowerThirdsPanelEl.hidden = true
+  programmeInspector.hidden = true
   if (dataBindingNotice) dataBindingNotice.hidden = true
   if (dashboardOperatePanel) dashboardOperatePanel.hidden = true
 }
@@ -465,6 +515,7 @@ function showSettingsInspector(graphic) {
   } else if (graphic.type === 'streamCountdown') {
     if (countdownPanel) {
       countdownPanel.hidden = false
+      if (opening) fillLogoSelect(countdownForm.logo, currentState?.projectId || 'blank', graphic.data?.logo, { brand: true })
       countdownSession.sync(graphic)
     }
   } else if (graphic.type === 'lowerThirdShow') {
@@ -490,6 +541,39 @@ function showSettingsInspector(graphic) {
     if (imagePanelEl) {
       imagePanelEl.hidden = false
       imagePanel.sync(graphic)
+    }
+  } else if (graphic.type === 'infoBar') {
+    if (infoBarPanelEl) {
+      infoBarPanelEl.hidden = false
+      infoBarPanel.sync(graphic)
+    }
+  } else if (graphic.type === 'upNext') {
+    if (upNextPanelEl) {
+      upNextPanelEl.hidden = false
+      upNextPanel.sync(graphic)
+    }
+  } else if (graphic.type === 'lowerThirds') {
+    lowerThirdsPanelEl.hidden = false
+    lowerThirdsPanel.sync(graphic)
+  } else if (graphic.type === 'titleCard') {
+    if (titleCardPanelEl) {
+      titleCardPanelEl.hidden = false
+      titleCardPanel.sync(graphic)
+    }
+  } else if (graphic.type === 'results') {
+    if (resultsPanelEl) {
+      resultsPanelEl.hidden = false
+      resultsPanel.sync(graphic)
+    }
+  } else if (graphic.type === 'programmeBoard') {
+    if (programmeBoardPanelEl) {
+      programmeBoardPanelEl.hidden = false
+      programmeBoardPanel.sync(graphic)
+    }
+  } else if (graphic.type === 'motion') {
+    if (motionPanelEl) {
+      motionPanelEl.hidden = false
+      motionPanel.sync(graphic)
     }
   }
   if (transitionPanel) {
@@ -526,6 +610,9 @@ function showOperateInspector(graphic) {
     card = dashboardOperateRoot.firstElementChild
   }
   refreshOperateCard(card, graphic)
+  document.getElementById('operate-own-window').href = `/operate/${encodeURIComponent(graphic.id)}`
+  operateDataLink.hidden = !Object.hasOwn(DATA_LISTS, graphic.type)
+  operateDataLink.href = `/data#list-${encodeURIComponent(graphic.id)}`
 }
 
 function fillTransitionPanel(graphic) {
@@ -697,6 +784,16 @@ function refreshInspector() {
   hideAllInspectorPanels()
   const graphic = getSelectedGraphic()
   if (widgetRemove) widgetRemove.disabled = !graphic
+  programmeOpen.setAttribute('aria-pressed', String(selectedGraphicId === PROGRAMME))
+
+  if (selectedGraphicId === PROGRAMME) {
+    closeSettingsSessions()
+    updateSidePanelFocus('operate')
+    if (inspectorEmpty) inspectorEmpty.hidden = true
+    if (dashboardOperatePanel) dashboardOperatePanel.hidden = true
+    programmeInspector.hidden = false
+    return
+  }
 
   if (!graphic) {
     closeSettingsSessions()
@@ -719,6 +816,7 @@ function refreshInspector() {
   closeSettingsSessions()
   updateSidePanelFocus('operate')
   showOperateInspector(graphic)
+  programmeInspector.hidden = !PROGRAMME_TYPES.has(graphic.type)
 }
 
 function renderEmptyGraphics() {
@@ -752,90 +850,223 @@ async function setGraphicOnAir(graphic, button) {
   if (updated.visible) warnIfOverlapping({ ...graphic, ...updated })
 }
 
+/* ------------------------------------------------- groups and order */
+
+const GRIP = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>'
+let draggedId = null
+let openGroupMenu = null
+
+const moveWidget = (id, group, before) => groupRequest('POST', `/graphics/${encodeURIComponent(id)}/move`, { group, before })
+
+function groupHeadHtml(group, graphics) {
+  if (!group) return `<h3>Widgets</h3>${graphics.length ? '' : '<p class="hint">Drag a widget here to take it out of its group.</p>'}`
+  return `<h3>${escapeHtml(group.name)}</h3>
+    ${group.keep ? '<span class="group-head__note">stays on after Clear</span>' : ''}
+    ${graphics.length ? groupEyeHtml(group) : ''}
+    <details class="group-menu"${openGroupMenu === group.id ? ' open' : ''}>
+      <summary class="button button--ghost" aria-label="Options for ${escapeHtml(group.name)}">Options</summary>
+      <div class="group-menu__items">
+        <button type="button" class="button button--ghost" data-group-do="keep">${group.keep ? 'Clear takes this group off too' : 'Stays on after Clear'}</button>
+        <button type="button" class="button button--ghost" data-group-do="rename">Rename</button>
+        <button type="button" class="button button--ghost" data-group-do="remove">Remove group (keeps the widgets)</button>
+      </div>
+    </details>
+    ${graphics.length ? '' : '<p class="hint">Drag widgets here.</p>'}`
+}
+
+/** One step up or down with the arrow keys, also into the next group. */
+function stepWidget(id, down) {
+  const sections = groupedGraphics(currentState)
+  const s = sections.findIndex((section) => section.graphics.some((g) => g.id === id))
+  const { group, graphics } = sections[s]
+  const i = graphics.findIndex((g) => g.id === id)
+  if (down && i < graphics.length - 1) return moveWidget(id, group?.id || '', graphics[i + 2]?.id ?? null)
+  if (!down && i > 0) return moveWidget(id, group?.id || '', graphics[i - 1].id)
+  const next = sections[s + (down ? 1 : -1)]
+  if (next) return moveWidget(id, next.group?.id || '', down ? (next.graphics[0]?.id ?? null) : null)
+}
+
+function wireGroupList() {
+  const section = (event) => event.target.closest('[data-group]')
+  const cardAt = (event) => event.target.closest('.overlay-card[data-graphic-id]')
+  const unmark = () => graphicsList.querySelectorAll('.is-drop').forEach((el) => el.classList.remove('is-drop'))
+  graphicsList.addEventListener('dragstart', (event) => {
+    const grip = event.target.closest('[data-grip]')
+    if (!grip) return
+    draggedId = grip.dataset.grip
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', draggedId)
+    event.dataTransfer.setDragImage(grip.closest('.overlay-card'), 20, 20)
+  })
+  graphicsList.addEventListener('dragover', (event) => {
+    if (!draggedId || !section(event)) return
+    event.preventDefault()
+    unmark()
+    ;(cardAt(event) || section(event).querySelector('.group-head')).classList.add('is-drop')
+  })
+  graphicsList.addEventListener('drop', async (event) => {
+    if (!draggedId || !section(event)) return
+    event.preventDefault()
+    const [id, before] = [draggedId, cardAt(event)?.dataset.graphicId]
+    // On a card: in front of it. On a heading: at the start; elsewhere in the group: at the end.
+    const first = event.target.closest('.group-head') && [...section(event).querySelectorAll('.overlay-card')].find((c) => c.dataset.graphicId !== id)?.dataset.graphicId
+    if (before !== id) await moveWidget(id, section(event).dataset.group, before ?? (first || null))
+  })
+  graphicsList.addEventListener('dragend', () => {
+    draggedId = null
+    renderGraphics()
+  })
+  graphicsList.addEventListener('keydown', async (event) => {
+    const grip = event.target.closest('[data-grip]')
+    if (!grip || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
+    event.preventDefault()
+    const id = grip.dataset.grip
+    await stepWidget(id, event.key === 'ArrowDown')
+    graphicsList.querySelector(`[data-grip="${CSS.escape(id)}"]`)?.focus()
+  })
+  graphicsList.addEventListener('click', async (event) => {
+    if (event.target.closest('[data-group-add]')) {
+      const name = await promptName({ title: 'New group', label: 'Name' })
+      if (name) await groupRequest('POST', '/groups', { name })
+      return
+    }
+    const action = event.target.closest('[data-group-do]')?.dataset.groupDo
+    const group = action && groupsOf(currentState).find((item) => item.id === section(event).dataset.group)
+    if (!group) return
+    openGroupMenu = null
+    const url = `/groups/${encodeURIComponent(group.id)}`
+    if (action === 'keep') await groupRequest('PATCH', url, { keep: !group.keep })
+    if (action === 'remove') await groupRequest('DELETE', url)
+    if (action === 'rename') {
+      const name = await promptName({ title: 'Rename group', label: 'Name', defaultValue: group.name })
+      if (name) await groupRequest('PATCH', url, { name })
+    }
+  })
+  graphicsList.addEventListener('toggle', (event) => {
+    if (!event.target.matches('.group-menu') || !event.target.isConnected) return
+    const id = section(event).dataset.group
+    if (event.target.open) openGroupMenu = id
+    else if (openGroupMenu === id) openGroupMenu = null
+  }, true)
+  wireGroups(graphicsList)
+}
+wireGroupList()
+
+const clearSlot = document.getElementById('clear-slot')
+clearSlot.innerHTML = clearButtonHtml()
+wireGroups(clearSlot)
+
 function renderGraphics() {
+  if (draggedId) return // the list stays put while a widget is being dragged
+  syncClearButton(clearSlot)
+  const focused = document.activeElement?.dataset?.grip
   graphicsList.innerHTML = ''
   if (!currentState.graphics.length) {
     renderEmptyGraphics()
     return
   }
-  for (const graphic of currentState.graphics) {
-    const card = document.createElement('article')
-    const isSelected = selectedGraphicId === graphic.id
-    card.className = `overlay-card${graphic.visible ? ' is-live' : ''}${graphic.soloVisible ? ' is-solo-live' : ''}${isSelected ? ' is-selected' : ''}`
-    card.dataset.graphicId = graphic.id
-
-    const name = escapeHtml(graphic.name || graphic.id)
-    const typeLabel = escapeHtml(TYPE_LABELS[graphic.type] || graphic.type)
-
-    // The card body is a plain container: selection happens through a real
-    // <button>, and the URL / solo controls are sibling buttons (no nesting).
-    const body = document.createElement('div')
-    body.className = 'overlay-card-body'
-    body.innerHTML = `
-      <div class="overlay-card__meta">
-        <button type="button" class="overlay-card__select" aria-pressed="${isSelected}" title="Show live controls for ${name}">
-          <span class="pill pill--type pill--type-${graphic.type}">${typeLabel}</span>
-          <span class="overlay-name">${name}</span>
-        </button>
-        <div class="overlay-card__url-actions">
-          <button type="button" class="overlay-standalone-link" title="Copy solo Browser Source URL (separate OBS/vMix layer)" aria-label="Copy solo Browser Source URL for ${name}">
-            ${STANDALONE_LINK_ICON}
-          </button>
-          <button type="button" class="overlay-solo-toggle${graphic.soloVisible ? ' is-live' : ''}" title="${graphic.soloVisible ? 'Hide from its solo Browser Source' : 'Show on its solo Browser Source'}" aria-label="Solo Browser Source for ${name}" aria-pressed="${Boolean(graphic.soloVisible)}">
-            ${SOLO_TOGGLE_ICON}
-          </button>
-        </div>
-        <div class="overlay-card__badges">
-          ${graphic.visible ? '<span class="pill pill--on-air" title="Visible on the combined /render output">ON AIR</span>' : ''}
-          ${graphic.soloVisible ? '<span class="pill pill--solo" title="Visible on its solo ?graphic= Browser Source">Solo source</span>' : ''}
-        </div>
-      </div>
-    `
-    body.addEventListener('click', (event) => {
-      if (event.target.closest('.overlay-standalone-link, .overlay-solo-toggle')) return
-      selectGraphic(graphic.id)
-    })
-
-    const footer = document.createElement('div')
-    footer.className = 'overlay-card__footer'
-
-    const actions = document.createElement('div')
-    actions.className = 'overlay-actions action-group'
-
-    const opLink = document.createElement('a')
-    opLink.className = 'button button--ghost'
-    opLink.href = `/operate/${encodeURIComponent(graphic.id)}`
-    opLink.textContent = 'Operate'
-    actions.appendChild(opLink)
-
-    const editLink = document.createElement('a')
-    editLink.className = 'button button--ghost'
-    editLink.href = editSettingsUrl(graphic)
-    editLink.textContent = 'Edit settings'
-    actions.appendChild(editLink)
-
-    const liveWrap = document.createElement('div')
-    liveWrap.className = 'overlay-card__live'
-
-    const button = document.createElement('button')
-    button.className = `button ${liveButtonClass(graphic.visible)}`
-    button.type = 'button'
-    button.textContent = liveButtonLabel(graphic.visible)
-    button.setAttribute('aria-pressed', String(Boolean(graphic.visible)))
-    button.setAttribute('aria-label', `${liveButtonLabel(graphic.visible)}: ${graphic.name || graphic.id}`)
-    button.title = graphic.visible
-      ? 'Remove from the combined /render output'
-      : 'Show on the combined /render output'
-    button.addEventListener('click', (event) => {
-      event.stopPropagation()
-      setGraphicOnAir(graphic, button)
-    })
-    liveWrap.appendChild(button)
-
-    footer.append(actions, liveWrap)
-    card.append(body, footer)
-    graphicsList.appendChild(card)
+  for (const { group, graphics } of groupedGraphics(currentState)) {
+    const box = document.createElement('section')
+    box.className = `group-box${group?.hidden ? ' is-hidden' : ''}`
+    box.dataset.group = group?.id || ''
+    box.innerHTML = `<header class="group-head">${groupHeadHtml(group, graphics)}</header>`
+    for (const graphic of graphics) box.append(overlayCard(graphic))
+    graphicsList.append(box)
   }
+  graphicsList.insertAdjacentHTML('beforeend', '<button type="button" class="button button--ghost group-add" data-group-add>New group</button>')
+  if (focused) graphicsList.querySelector(`[data-grip="${CSS.escape(focused)}"]`)?.focus()
+}
+
+function overlayCard(graphic) {
+  const card = document.createElement('article')
+  const isSelected = selectedGraphicId === graphic.id
+  card.className = `overlay-card${graphic.visible ? ' is-live' : ''}${graphic.soloVisible ? ' is-solo-live' : ''}${isSelected ? ' is-selected' : ''}`
+  card.dataset.graphicId = graphic.id
+
+  const name = escapeHtml(graphic.name || graphic.id)
+  const typeLabel = escapeHtml(TYPE_LABELS[graphic.type] || graphic.type)
+
+  // The card body is a plain container: selection happens through a real
+  // <button>, and the URL / solo controls are sibling buttons (no nesting).
+  const body = document.createElement('div')
+  body.className = 'overlay-card-body'
+  body.innerHTML = `
+    <div class="overlay-card__meta">
+      <button type="button" class="overlay-card__grip" draggable="true" data-grip="${escapeHtml(graphic.id)}" title="Drag to move, or use the arrow keys" aria-label="Move ${name}: use the arrow keys">${GRIP}</button>
+      <button type="button" class="overlay-card__select" aria-pressed="${isSelected}" title="Show live controls for ${name}">
+        <span class="pill pill--type pill--type-${graphic.type}">${typeLabel}</span>
+        <span class="overlay-name">${name}</span>
+      </button>
+      <div class="overlay-card__url-actions">
+        <button type="button" class="overlay-standalone-link" title="Copy solo Browser Source URL (separate OBS/vMix layer)" aria-label="Copy solo Browser Source URL for ${name}">
+          ${STANDALONE_LINK_ICON}
+        </button>
+        <button type="button" class="overlay-solo-toggle${graphic.soloVisible ? ' is-live' : ''}" title="${graphic.soloVisible ? 'Hide from its solo Browser Source' : 'Show on its solo Browser Source'}" aria-label="Solo Browser Source for ${name}" aria-pressed="${Boolean(graphic.soloVisible)}">
+          ${SOLO_TOGGLE_ICON}
+        </button>
+      </div>
+      <div class="overlay-card__badges">
+        ${graphic.visible ? onAirBadgeHtml(true, { hidden: hiddenByGroup(graphic) }) : ''}
+        ${graphic.soloVisible ? '<span class="pill pill--solo" title="Visible on its solo ?graphic= Browser Source">Solo source</span>' : ''}
+      </div>
+    </div>
+  `
+  body.addEventListener('click', (event) => {
+    if (event.target.closest('.overlay-standalone-link, .overlay-solo-toggle, .overlay-card__grip')) return
+    selectGraphic(graphic.id)
+  })
+
+  const footer = document.createElement('div')
+  footer.className = 'overlay-card__footer'
+
+  const actions = document.createElement('div')
+  actions.className = 'overlay-actions action-group'
+
+  const opLink = document.createElement('button')
+  opLink.type = 'button'
+  opLink.className = 'button button--ghost'
+  opLink.addEventListener('click', () => selectGraphic(graphic.id, { operate: true }))
+  opLink.textContent = 'Operate'
+  actions.appendChild(opLink)
+
+  const editLink = document.createElement('a')
+  editLink.className = 'button button--ghost'
+  editLink.href = editSettingsUrl(graphic)
+  editLink.textContent = 'Edit settings'
+  actions.appendChild(editLink)
+
+  const liveWrap = document.createElement('div')
+  liveWrap.className = 'overlay-card__live'
+
+  const button = document.createElement('button')
+  button.className = `button ${liveButtonClass(graphic.visible)}`
+  button.type = 'button'
+  button.textContent = liveButtonLabel(graphic.visible, takesOver(graphic))
+  button.setAttribute('aria-pressed', String(Boolean(graphic.visible)))
+  button.setAttribute('aria-label', `${liveButtonLabel(graphic.visible)}: ${graphic.name || graphic.id}`)
+  button.title = graphic.visible
+    ? 'Remove from the combined /render output'
+    : 'Show on the combined /render output'
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
+    setGraphicOnAir(graphic, button)
+  })
+  liveWrap.appendChild(button)
+
+  footer.append(actions, liveWrap)
+  card.append(body)
+  if (isSelected && graphic.type === 'infoBar') {
+    const variants = document.createElement('div')
+    variants.className = 'overlay-card__variants'
+    variants.innerHTML = infoBarVariantsHtml(graphic)
+    variants.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-action]')
+      if (btn) infoBarCard.action(graphic, btn.dataset.action)
+    })
+    card.append(variants)
+  }
+  card.append(footer)
+  return card
 }
 
 function matchGraphic() {
@@ -1085,6 +1316,21 @@ function fillTickerForm(graphic = tickerGraphic()) {
   scheduleTickerPreview()
 }
 
+const countdownColors = countdownForm?.querySelector('[data-countdown-colors]')
+if (countdownColors) {
+  countdownColors.innerHTML = Object.entries(COUNTDOWN_CARD_COLORS)
+    .map(([key, { label, fallback }]) => `<label class="field"><span>${label}</span><input name="color-${key}" type="text" placeholder="${!fallback ? 'None' : fallback.startsWith('var') ? 'Brand color' : 'White'}" spellcheck="false" /></label>`)
+    .join('')
+}
+
+/** Only the fields of the chosen design. */
+function showCountdownDesign() {
+  const card = countdownForm.design.value === 'card'
+  countdownForm.querySelector('[data-countdown-card]').hidden = !card
+  for (const el of countdownForm.querySelectorAll('[data-countdown-plain]')) el.hidden = card
+}
+countdownForm?.design.addEventListener('change', showCountdownDesign)
+
 /** Synchronous fill (the font list itself is refreshed by syncProjectBrandFonts). */
 function fillCountdownForm(graphic = countdownGraphic()) {
   if (!countdownForm || !graphic || graphic.type !== 'streamCountdown') return
@@ -1094,6 +1340,15 @@ function fillCountdownForm(graphic = countdownGraphic()) {
   countdownForm.fontSize.value = d.fontSize ?? 96
   countdownForm.color.value = d.color || '#1d1d1f'
   countdownForm.hideWhenExpired.checked = Boolean(d.hideWhenExpired)
+  countdownForm.design.value = d.design || 'plain'
+  countdownForm.text.value = d.text ?? ''
+  countdownForm.label.value = d.label ?? ''
+  countdownForm.lineMinutes.value = d.lineMinutes ?? COUNTDOWN_LINE_MINUTES.fallback
+  countdownForm.scale.value = d.scale ?? COUNTDOWN_CARD_SCALE.fallback
+  for (const key of Object.keys(COUNTDOWN_CARD_COLORS)) countdownForm[`color-${key}`].value = d.colors?.[key] ?? ''
+  const logo = countdownForm.logo
+  if (d.logo && ![...logo.options].some((o) => o.value === d.logo)) logo.add(new Option(d.logo, d.logo))
+  logo.value = d.logo || ''
   if (countdownForm.position) {
     countdownForm.position.value = graphic.position || 'top-center'
   }
@@ -1113,7 +1368,14 @@ function countdownPayload(v) {
       fontSize: Number(v.fontSize) || 96,
       fontFamily: String(v.fontFamily || '').trim(),
       color: v.color,
-      hideWhenExpired: Boolean(v.hideWhenExpired)
+      hideWhenExpired: Boolean(v.hideWhenExpired),
+      design: v.design || 'plain',
+      text: String(v.text || '').trim(),
+      label: String(v.label || '').trim(),
+      logo: v.logo || '',
+      lineMinutes: v.lineMinutes === '' ? undefined : Number(v.lineMinutes),
+      scale: Number(v.scale) || COUNTDOWN_CARD_SCALE.fallback,
+      colors: Object.fromEntries(Object.keys(COUNTDOWN_CARD_COLORS).map((key) => [key, String(v[`color-${key}`] || '').trim()]))
     }
   }
 }
@@ -1298,11 +1560,11 @@ async function loadNetworkUrls() {
     if (!res.ok) throw new Error('Network info unavailable')
     const net = await res.json()
     const rows = []
-    const operatorLocal = `${window.location.origin}/operator`
-    rows.push({ label: 'Operator (this device)', url: operatorLocal })
+    const operatorLocal = `${window.location.origin}/show`
+    rows.push({ label: 'Show (this device)', url: operatorLocal })
     for (const item of net.urls?.lan || []) {
-      if (item.path === 'operator') {
-        rows.push({ label: `Operator (${item.ip})`, url: item.url })
+      if (item.path === 'show') {
+        rows.push({ label: `Show (${item.ip})`, url: item.url })
       }
     }
     networkUrls.innerHTML = rows
@@ -1337,19 +1599,21 @@ function syncExperimentalAddOptions(state) {
 function applyState(state) {
   applyServerTimeFromState(state)
   noteActiveProject(state)
+  noteGroups(state)
   currentState = state
   syncExperimentalAddOptions(state)
   syncProjectBrandFonts(state).then(() => {
     if (!tickerPanel?.hidden) scheduleTickerPreview()
   })
   const prevSelected = selectedGraphicId
-  if (selectedGraphicId && !state.graphics.some((g) => g.id === selectedGraphicId)) {
+  if (selectedGraphicId && selectedGraphicId !== PROGRAMME && !state.graphics.some((g) => g.id === selectedGraphicId)) {
     selectedGraphicId = null
   }
   const autoSelected = !selectedGraphicId && state.graphics?.length
   if (autoSelected) {
     selectedGraphicId = state.graphics[0].id
   }
+  programmePanel.sync(state)
   renderGraphics()
   refreshInspector()
   ensureWidgetClockTimer()
@@ -1409,7 +1673,10 @@ const countdownSession = createFormSession({
   controls: () => [...(countdownForm?.elements || [])].filter((el) => !['startMinutes', 'startSeconds'].includes(el.name)),
   fill: fillCountdownForm,
   payload: countdownPayload,
-  afterSync: updateCountdownPreview
+  afterSync() {
+    showCountdownDesign()
+    updateCountdownPreview()
+  }
 })
 
 const hockeySession = createFormSession({
@@ -1439,8 +1706,28 @@ const imagePanel = createImagePanel(imagePanelEl, {
   promptName: (opts) => promptName(opts)
 })
 
+const programmePanel = createProgrammePanel(document.getElementById('programme-panel'), { open: true })
+programmeOpen.addEventListener('click', () => selectGraphic(PROGRAMME))
+setInterval(() => {
+  const text = programmeStatus(currentProgramme())
+  const status = document.getElementById('programme-status')
+  if (status.textContent !== text) status.textContent = text
+}, 250)
+const infoBarPanel = createInfoBarPanel(infoBarPanelEl, { getGraphics: () => currentState?.graphics || [] })
+const upNextPanel = createInfoBarPanel(upNextPanelEl, { colorFields: UP_NEXT_COLORS })
+const programmeBoardPanel = createInfoBarPanel(programmeBoardPanelEl, {
+  colorFields: BOARD_COLORS,
+  getProjectId: () => currentState?.projectId || 'blank'
+})
+const resultsPanel = createInfoBarPanel(resultsPanelEl, { getProjectId: () => currentState?.projectId, colorFields: RESULTS_COLORS })
+const lowerThirdsPanel = createLowerThirdsPanel(lowerThirdsPanelEl, { getProjectId: () => currentState?.projectId || 'blank' })
+const titleCardPanel = createInfoBarPanel(titleCardPanelEl, { getProjectId: () => currentState?.projectId, colorFields: TITLE_COLORS })
+const motionPanel = createMotionPanel(motionPanelEl, {
+  getProjectId: () => currentState?.projectId || 'blank'
+})
+
 function settingsSessions() {
-  return [matchSession, tickerSession, countdownSession, hockeySession, rosterTemplateSession, transitionSession, imagePanel]
+  return [matchSession, tickerSession, countdownSession, hockeySession, rosterTemplateSession, transitionSession, imagePanel, motionPanel, infoBarPanel, upNextPanel, programmeBoardPanel, resultsPanel, titleCardPanel, lowerThirdsPanel]
 }
 
 /* ------------------------------------------------------------ match form */
@@ -1835,7 +2122,14 @@ widgetAdd?.addEventListener('click', async () => {
     message: 'Message',
     f1Timing: 'F1 timing',
     hockeyScorebug: 'Hockey scorebug',
-    image: 'Images'
+    image: 'Images',
+    motion: 'Motion',
+    infoBar: 'Info bar',
+    upNext: 'Up next',
+    programmeBoard: 'Programme board',
+    results: 'Results',
+    titleCard: 'Title card',
+    lowerThirds: 'Lower thirds'
   }
   const defaultName = defaultNames[type] || 'New widget'
   const name = await promptName({
@@ -1897,6 +2191,7 @@ wireConnectionState(socket, {
   controls: [document.querySelector('.shell-grid')]
 })
 socket.on('stateChanged', applyState)
+followResults(socket, () => {}) // the cards read the results on every tick
 // Project created/renamed/duplicated/deleted/imported/activated in another
 // window (or via Companion): refresh the dropdown right away.
 socket.on('projectsChanged', (list) => {

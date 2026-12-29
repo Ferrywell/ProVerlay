@@ -10,20 +10,21 @@
  * sheet keeps the same id: the person on air stays on air with the new title.
  */
 import crypto from 'crypto'
+import { DATA_LISTS, correctIndex } from '../public/shared/data-lists.js'
+import { MAX_PEOPLE, MAX_TEXT, SIDE_IDS, settleDesk } from '../public/shared/lower-third-desk.js'
 import { IMAGE_FILE_RE } from '../public/shared/image-list.js'
 
+const ACTIVE = { lowerThirdShow: 'activeEntryId', quizShow: 'activeQuestionId', image: 'activeImageId' }
+
 /** Widget types a source can fill, the fields a column can feed, and the key field. */
-export const BINDABLE_TYPES = {
-  lowerThirdShow: { list: 'entries', active: 'activeEntryId', key: 'name', fields: ['name', 'title', 'company'] },
-  customTicker: { list: 'messages', active: null, key: 'text', fields: ['text'] },
-  quizShow: {
-    list: 'questions',
-    active: 'activeQuestionId',
-    key: 'question',
-    fields: ['question', 'optionA', 'optionB', 'optionC', 'optionD', 'correct']
-  },
-  image: { list: 'images', active: 'activeImageId', key: 'src', fields: ['src', 'name'] }
-}
+export const BINDABLE_TYPES = Object.fromEntries(
+  Object.entries(DATA_LISTS).map(([type, spec]) => [
+    type,
+    { list: spec.list, active: ACTIVE[type] || null, key: spec.columns[0][0], fields: spec.columns.map(([field]) => field) }
+  ])
+)
+
+export { correctIndex }
 
 export function isBindableType(type) {
   return Object.hasOwn(BINDABLE_TYPES, type)
@@ -44,25 +45,12 @@ const cell = (row, columns, field) => {
   return header && Object.hasOwn(row, header) ? String(row[header] ?? '').trim() : ''
 }
 
-/** Index of the correct answer: 1–4, A–D, or the text of one of the options. Default 0. */
-export function correctIndex(value, options) {
-  const v = String(value ?? '').trim()
-  if (!v) return 0
-  if (/^[1-9]$/.test(v) && Number(v) <= options.length) return Number(v) - 1
-  if (/^[a-z]$/i.test(v)) {
-    const i = v.toUpperCase().charCodeAt(0) - 65
-    if (i < options.length) return i
-  }
-  const byText = options.findIndex((o) => o.toLowerCase() === v.toLowerCase())
-  return byText === -1 ? 0 : byText
-}
-
 /** Rows → list items for a widget type. Rows without the key field are skipped. */
 export function buildItems(type, rows, columns, previousItems = []) {
   const spec = BINDABLE_TYPES[type]
   if (!spec) return []
   const usable = rows.filter((row) => cell(row, columns, spec.key))
-  const prefix = { lowerThirdShow: 'ds', customTicker: 'dsmsg', quizShow: 'dsq', image: 'dsimg' }[type]
+  const prefix = { lowerThirdShow: 'ds', customTicker: 'dsmsg', quizShow: 'dsq', image: 'dsimg', lowerThirds: 'dsp', infoBar: 'dsline' }[type]
   const ids = stableIds(prefix, usable.map((row) => cell(row, columns, spec.key)))
   const previous = new Map(previousItems.filter((p) => p && p.id).map((p) => [p.id, p]))
   return usable
@@ -70,6 +58,9 @@ export function buildItems(type, rows, columns, previousItems = []) {
       const id = ids[i]
       const get = (field) => cell(row, columns, field)
       if (type === 'lowerThirdShow') return { id, name: get('name'), title: get('title'), company: get('company'), keywords: [] }
+      if (type === 'lowerThirds') return { id, name: get('name').slice(0, MAX_TEXT), role: get('role').slice(0, MAX_TEXT) }
+      // New lines of the info bar wait until the operator switches them on
+      if (type === 'infoBar') return { id, text: get('text').slice(0, 1000), enabled: previous.get(id)?.enabled === true }
       if (type === 'customTicker') {
         // Keep the operator's on/off choice for a message across refreshes.
         return { id, text: get('text'), enabled: previous.has(id) ? previous.get(id).enabled !== false : true }
@@ -84,6 +75,23 @@ export function buildItems(type, rows, columns, previousItems = []) {
       return { id, src, name: get('name') || src.replace(/\.[a-z0-9]+$/i, ''), alt: '' }
     })
     .filter(Boolean)
+    .slice(0, type === 'lowerThirds' || type === 'infoBar' ? MAX_PEOPLE : undefined)
+}
+
+/** Lower thirds: a corrected name gets a new id, so whoever is ready or on air there follows it. */
+function followRenames(data, before, items) {
+  const old = new Set(before.map((p) => p?.id))
+  const now = new Set(items.map((p) => p.id))
+  const follow = (id) => {
+    if (!id || now.has(id)) return id
+    const same = items[before.findIndex((p) => p?.id === id)]
+    return same && !old.has(same.id) ? same.id : null
+  }
+  for (const side of SIDE_IDS) {
+    const s = data[side]
+    // Somebody who is gone from the list stays in the picture until that side goes off
+    if (s) data[side] = { ...s, personId: follow(s.personId) || '', liveId: follow(s.liveId) || s.liveId }
+  }
 }
 
 /**
@@ -104,6 +112,11 @@ export function applyTableToGraphic(graphic, table) {
       const oldIndex = before.findIndex((it) => it?.id === activeId)
       data[spec.active] = oldIndex >= 0 && items[oldIndex] ? items[oldIndex].id : null
     }
+  }
+  if (graphic.type === 'lowerThirds') {
+    followRenames(data, before, items)
+    const next = settleDesk({ ...graphic, data })
+    return JSON.stringify(next.data) === JSON.stringify(graphic.data) ? null : next
   }
   if (JSON.stringify(data) === JSON.stringify(graphic.data)) return null
   const next = { ...graphic, data }

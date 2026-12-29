@@ -1,0 +1,463 @@
+/* Show page. Mac: rows of 54px with their button. iPad: the same two columns
+   with bigger targets. Phone: one column with four tabs at the bottom. */
+
+.show-page {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+.show {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(360px, 30%) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.show__left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 0.5px solid var(--pv-separator);
+}
+
+.show__top {
+  display: grid;
+  padding: var(--pv-space-sm);
+  border-bottom: 0.5px solid var(--pv-separator);
+}
+
+.show .clear-button {
+  min-height: 52px;
+  font-weight: 600;
+}
+
+.show__list,
+.show__panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.show__list {
+  padding: var(--pv-space-xs) var(--pv-space-xs) var(--pv-space-lg);
+}
+
+.show__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.show__group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pv-space-sm);
+  margin-top: var(--pv-space-sm);
+  padding: 0 var(--pv-space-xs);
+}
+
+.show__group h2 {
+  margin: 0;
+  color: var(--pv-text-secondary);
+  font-size: var(--pv-type-footnote);
+  font-weight: 600;
+}
+
+/* ── One widget ─────────────────────────────────────────────────── */
+
+.show-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-xs);
+  min-height: 54px;
+  padding-right: var(--pv-space-xs);
+  border-radius: var(--pv-radius-sm);
+}
+
+.show-row.is-chosen {
+  background: var(--pv-accent-tint);
+}
+
+.show-row.is-live {
+  box-shadow: inset 4px 0 0 var(--pv-on-air);
+}
+
+.show-row__pick {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: inherit;
+  padding: 0.25rem 0.4rem 0.25rem 0.75rem;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.show-row__pick:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: -2px;
+}
+
+.show-row__dot {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--pv-text-tertiary);
+  border-radius: 50%;
+}
+
+.is-ready > .show-row__pick .show-row__dot {
+  border-color: var(--pv-accent);
+  background: linear-gradient(90deg, var(--pv-accent) 50%, transparent 50%);
+}
+
+.is-live > .show-row__pick .show-row__dot {
+  border-color: var(--pv-on-air);
+  background: var(--pv-on-air);
+}
+
+.is-hidden > .show-row__pick .show-row__dot {
+  border-style: dashed;
+}
+
+.show-row__text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+
+.show-row__text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.show-row__text strong {
+  font-size: var(--pv-type-callout);
+  font-weight: 600;
+}
+
+.show-row__text span {
+  color: var(--pv-text-secondary);
+  font-size: var(--pv-type-footnote);
+}
+
+.show-row__text .is-warning {
+  color: var(--pv-warning);
+  font-weight: 600;
+}
+
+.show-row__live {
+  flex-shrink: 0;
+  min-width: 108px;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  font-size: var(--pv-type-subhead);
+}
+
+/* In a list of many the button stays quiet until it is the chosen one */
+.show-row__live.button--go-live {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--pv-border-strong);
+  color: var(--pv-accent);
+}
+
+.show-row__live.button--go-live:hover,
+.is-chosen > .show-row__live.button--go-live {
+  box-shadow: inset 0 0 0 1.5px var(--pv-accent);
+}
+
+/* The button already says "Take off" in red */
+.show__left .show-row.is-live .pill--on-air {
+  display: none;
+}
+
+/* ── The controls ───────────────────────────────────────────────── */
+
+.show__panel {
+  padding: var(--pv-space-lg) var(--pv-space-xl) var(--pv-space-2xl);
+}
+
+.show__panel > * {
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+.show__title {
+  margin-block: 0 var(--pv-space-md);
+  font-size: var(--pv-type-title-2);
+}
+
+.show__back {
+  display: none;
+}
+
+.show__cards {
+  display: grid;
+  gap: var(--pv-space-md);
+}
+
+.show__cards .ltd__list {
+  max-height: none;
+}
+
+.show__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pv-space-xs);
+  margin-top: var(--pv-space-lg);
+  padding-top: var(--pv-space-sm);
+  border-top: 0.5px solid var(--pv-separator);
+}
+
+.show__foot[hidden] {
+  display: none;
+}
+
+.show__foot .button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.show__empty {
+  padding: var(--pv-space-md);
+  color: var(--pv-text-secondary);
+}
+
+.show__air,
+.show-tabs {
+  display: none;
+}
+
+/* ── iPad ───────────────────────────────────────────────────────── */
+
+@media (min-width: 700px) and (max-width: 1199px), (min-width: 700px) and (pointer: coarse) {
+  .show {
+    grid-template-columns: 330px minmax(0, 1fr);
+  }
+
+  .show-row {
+    min-height: 58px;
+  }
+
+  .show__list .show-row__live {
+    display: none;
+  }
+
+  .show__left .show-row.is-live .pill--on-air {
+    display: inline-flex;
+  }
+
+  .show .clear-button {
+    min-height: 60px;
+  }
+
+  .show__panel {
+    padding-inline: var(--pv-space-md);
+  }
+
+  .show__panel .op-card__live-btn,
+  .show__panel .ltd__sides .button[data-action='ltd-take'] {
+    min-height: 60px;
+    font-size: var(--pv-type-body);
+  }
+
+  .show__panel .ltd__pick,
+  .show__panel .programme__shift .button {
+    min-height: 56px;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 860px) {
+  .show {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+/* ── Phone ──────────────────────────────────────────────────────── */
+
+@media (max-width: 699px) {
+  .show-page {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .show {
+    display: block;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .show__top,
+  .show__left,
+  .show__panel,
+  .show__list .show-row__live,
+  .show[data-open='true'] .show__left {
+    display: none;
+  }
+
+  .show__left {
+    border: 0;
+  }
+
+  .show[data-tab='all'][data-open='false'] .show__left {
+    display: block;
+  }
+
+  .show[data-tab='air'] .show__air {
+    display: grid;
+    gap: var(--pv-space-sm);
+    padding: var(--pv-space-md) var(--pv-screen-margin);
+  }
+
+  .show[data-tab='names'] .show__panel,
+  .show[data-tab='programme'] .show__panel,
+  .show[data-tab='all'][data-open='true'] .show__panel {
+    display: block;
+    padding: var(--pv-space-md) var(--pv-screen-margin);
+  }
+
+  .show[data-tab='all'] .show__back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: -0.75rem;
+    color: var(--pv-accent);
+  }
+
+  .show__title {
+    margin-bottom: var(--pv-space-sm);
+    font-size: var(--pv-type-title-1);
+  }
+
+  .show__left .show-row.is-live .pill--on-air {
+    display: inline-flex;
+  }
+
+  .show .clear-button {
+    min-height: 64px;
+    font-size: var(--pv-type-body);
+  }
+
+  .show__eyes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pv-space-xs);
+  }
+
+  .show__eyes .button {
+    flex: 1;
+    justify-content: center;
+    min-height: 52px;
+  }
+
+  .show__air .show__rows {
+    display: grid;
+    gap: var(--pv-space-sm);
+  }
+
+  .show__air .show-row {
+    padding: var(--pv-space-xs);
+    background: var(--pv-bg-solid);
+    border: 0.5px solid var(--pv-border-strong);
+  }
+
+  .show__air .pill--on-air {
+    display: none;
+  }
+
+  .show__air .show-row > .button {
+    min-height: 56px;
+  }
+
+  .show__panel .op-card__live-btn,
+  .show__panel .ltd__sides .button[data-action='ltd-take'] {
+    min-height: 56px;
+  }
+
+  .show__panel .ltd__side {
+    padding: var(--pv-space-xs);
+  }
+
+  /* The full width for a name; the pencil goes next to the role */
+  .show__panel .ltd__now {
+    position: relative;
+    display: block;
+    padding-bottom: 1.5rem;
+  }
+
+  .show__panel .ltd__now .ltd__name strong {
+    font-size: 1rem;
+  }
+
+  .show__panel .ltd__now .ltd__pencil {
+    position: absolute;
+    right: -0.25rem;
+    bottom: -0.5rem;
+  }
+
+  .show__panel .ltd__row:not(.ltd__row--edit) {
+    grid-template-columns: 3.75rem minmax(0, 1fr) 44px 3.75rem;
+    gap: var(--pv-space-2xs);
+  }
+
+  .show-tabs {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 0.5px solid var(--pv-separator);
+    background: var(--pv-bg-solid);
+  }
+
+  .show-tab {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: 60px;
+    padding: 0;
+    border: 0;
+    border-top: 3px solid transparent;
+    background: none;
+    color: var(--pv-text-secondary);
+    font: inherit;
+    font-size: var(--pv-type-caption);
+    font-weight: 600;
+  }
+
+  .show-tab > span:first-child {
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+
+  .show-tab[aria-current='page'] {
+    border-top-color: var(--pv-accent);
+    color: var(--pv-accent);
+  }
+
+  .show-tab.is-live > span:first-child {
+    min-width: 1.5em;
+    border-radius: 999px;
+    background: var(--pv-on-air);
+    color: var(--pv-on-fill);
+    text-align: center;
+  }
+
+  .show-tab.is-warning > span:first-child {
+    color: var(--pv-warning);
+  }
+}

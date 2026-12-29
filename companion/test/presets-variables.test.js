@@ -17,6 +17,7 @@ test('presets: one section per widget type, one group per graphic', () => {
   assert.deepEqual(
     structure.map((s) => s.name),
     [
+      'Show',
       'Match scoreboard',
       'Hockey scorebug',
       'Ticker',
@@ -28,7 +29,7 @@ test('presets: one section per widget type, one group per graphic', () => {
       'F1 timing tower',
     ],
   )
-  for (const section of structure) {
+  for (const section of structure.slice(1)) {
     assert.equal(section.definitions.length, 1)
     for (const id of section.definitions[0].presets) assert.ok(presets[id], `preset ${id} exists`)
   }

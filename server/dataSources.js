@@ -493,6 +493,13 @@ export async function deleteSource(id) {
   return { ok: true }
 }
 
+/** The last good copy of a source. */
+export function sourceTable(id) {
+  const table = tables.get(id)
+  if (!table) throw fail(404, 'Data source not found or not loaded yet')
+  return table
+}
+
 /** Link a widget's list to a source: { sourceId, columns: { field: header } }, or null to unlink. */
 export async function setGraphicBinding(graphicId, body) {
   let result = null

@@ -1,0 +1,32 @@
+.ticker-page__head,
+.ticker-page main {
+  width: min(100% - 2rem, 46rem);
+  margin-inline: auto;
+}
+
+.ticker-page__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 1rem) 0 0.5rem;
+}
+
+.ticker-page h1,
+.ticker-page h2 {
+  margin: 0;
+}
+
+.ticker-page main {
+  display: grid;
+  gap: var(--pv-space-lg);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 2rem);
+}
+
+.ticker-page__card h2 {
+  margin-bottom: var(--pv-space-2xs);
+  font-size: var(--pv-type-callout);
+}
+
+.ticker-page__card > .op-status {
+  margin: 0 0 var(--pv-space-sm);
+}

@@ -5,15 +5,22 @@ import {
   warnOnAirOverlap,
   wireOperateRoot
 } from '/public/shared/operate-card.js'
-import { escapeHtml } from '/public/shared/operate-ui.js'
+import { groupedGraphics } from '/public/shared/groups.js'
+import { clearButtonHtml, groupEyeHtml, noteGroups, syncClearButton, wireGroups } from '/public/shared/groups-client.js'
+import { escapeHtml, replaceHtmlKeepFocus } from '/public/shared/operate-ui.js'
 import { wireRenderPreviewLinks } from '/public/shared/render-preview.js'
 import { applyServerTimeFromState } from '/public/shared/server-time.js'
 import { noteActiveProject } from '/public/shared/active-project.js'
 import { sharedSocket, wireConnectionState } from '/public/shared/connection.js'
+import { followResults } from '/public/shared/results-client.js'
+import { createProgrammePanel } from '/public/shared/programme-panel.js'
 import { widgetTypeAvailable } from '/public/shared/experimental.js'
 
 const root = document.getElementById('operator-root')
 const switcher = document.getElementById('op-switcher')
+const programmeBox = document.getElementById('op-programme')
+const programmePanel = createProgrammePanel(programmeBox, { hideWhenEmpty: true })
+const quick = document.getElementById('op-quick')
 const navBar = document.querySelector('.pv-app-header')
 
 const VIEW_KEY = 'pv-operator-view'
@@ -132,10 +139,22 @@ function render() {
   ensureTimers()
 }
 
+/** Clear, and an eye for every group that has widgets. */
+function renderQuick(state) {
+  noteGroups(state)
+  const groups = groupedGraphics(state).filter(({ group, graphics }) => group && graphics.length)
+  quick.hidden = !state.graphics.length
+  replaceHtmlKeepFocus(quick, groups.map(({ group }) => groupEyeHtml(group)).join('') + clearButtonHtml())
+  syncClearButton(quick)
+}
+wireGroups(quick)
+
 function applyState(state) {
   applyServerTimeFromState(state)
   noteActiveProject(state)
   currentState = state
+  renderQuick(state)
+  programmePanel.sync(state)
   render()
 }
 
@@ -148,9 +167,10 @@ wireRenderPreviewLinks(document, () => currentState?.settings)
 const socket = sharedSocket()
 wireConnectionState(socket, {
   pill: document.getElementById('connection-status'),
-  controls: [root, switcher]
+  controls: [root, switcher, programmeBox, quick]
 })
 socket.on('stateChanged', applyState)
+followResults(socket, () => {}) // the cards read the results on every tick
 
 /* Desk mode: two columns on wide screens in the "All" view. */
 const DESK_KEY = 'pv-operator-desk'

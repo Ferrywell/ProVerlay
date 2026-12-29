@@ -1,16 +1,24 @@
 import { splitRgb } from '@companion-module/base'
 import {
+  DESK_SIDES,
   HOCKEY_PERIODS,
+  INFO_BAR_PANELS,
   MATCH_PERIODS,
   SCORE_TYPES,
+  deskPeople,
+  deskSide,
   findGraphic,
+  findGroup,
   graphicChoices,
+  groupsOf,
   imageChoices,
   imageItems,
   isClockRunning,
   isHockeyQuarter,
   parseClockTime,
   parseTargetTime,
+  personChoices,
+  programmeLate,
   questionChoices,
   rosterEntries,
   speakerChoices,
@@ -104,6 +112,10 @@ export function getActionDefinitions(self) {
   const messages = graphicChoices(state, ['message'], 'No message graphics in the active project')
   const imageWidgets = graphicChoices(state, ['image'], 'No image widgets in the active project')
   const images = imageChoices(state)
+  const desks = graphicChoices(state, ['lowerThirds'], 'No lower thirds (left and right) in the active project')
+  const bars = graphicChoices(state, ['infoBar'], 'No info bars in the active project')
+  const people = personChoices(state)
+  const groups = groupsOf(state).map((g) => ({ id: g.id, label: g.name || g.id }))
   const speakers = speakerChoices(state)
   const questions = questionChoices(state)
   const tickerItems = tickerMessageChoices(state)
@@ -417,6 +429,147 @@ export function getActionDefinitions(self) {
       callback: guarded(self, 'Hide lower third', async (o) => {
         const g = requireGraphic(self, o.graphic, ['lowerThirdShow'], 'lower-thirds roster')
         await self.api.hide(g.id)
+      }),
+    },
+
+    /* ------------------------------------- lower thirds (left and right) */
+    desk_take: {
+      name: 'Lower thirds: left / right on and off air',
+      description: 'Toggle: the same button puts the side on air and takes it off. Switch: bring in who is ready.',
+      options: [
+        graphicOption(desks, 'Lower thirds'),
+        {
+          type: 'dropdown',
+          id: 'side',
+          label: 'Side',
+          default: 'left',
+          choices: [...DESK_SIDES, { id: 'both', label: 'Left + right' }],
+        },
+        {
+          type: 'dropdown',
+          id: 'mode',
+          label: 'Mode',
+          default: 'toggle',
+          choices: [
+            { id: 'toggle', label: 'Toggle' },
+            { id: 'on', label: 'On air' },
+            { id: 'off', label: 'Off air' },
+            { id: 'switch', label: 'Switch to who is ready (only if on air)' },
+          ],
+        },
+      ],
+      callback: guarded(self, 'Lower thirds', async (o) => {
+        const g = requireGraphic(self, o.graphic, ['lowerThirds'], 'lower thirds widget')
+        let sides = o.side === 'both' ? DESK_SIDES.map((s) => s.id) : [o.side === 'right' ? 'right' : 'left']
+        if (o.mode === 'switch') {
+          sides = sides.filter((side) => deskSide(g, side).swap)
+          if (!sides.length) return
+        }
+        const off = o.mode === 'off' || (o.mode === 'toggle' && sides.every((side) => deskSide(g, side).onAir))
+        await self.api.takeSides(g.id, { [off ? 'off' : 'on']: sides })
+      }),
+    },
+
+    desk_ready: {
+      name: 'Lower thirds: make somebody ready',
+      description: 'Never changes what is on air.',
+      options: [
+        { type: 'dropdown', id: 'person', label: 'Person', default: first(people), choices: people },
+        { type: 'dropdown', id: 'side', label: 'Side', default: 'left', choices: DESK_SIDES },
+      ],
+      callback: guarded(self, 'Make ready', async (o) => {
+        const ref = requireRef(o.person, 'person')
+        await self.api.makeReady(ref.graphicId, { [o.side === 'right' ? 'right' : 'left']: ref.itemId })
+      }),
+    },
+
+    desk_ready_step: {
+      name: 'Lower thirds: next / previous person ready',
+      description: 'Never changes what is on air.',
+      options: [
+        graphicOption(desks, 'Lower thirds'),
+        { type: 'dropdown', id: 'side', label: 'Side', default: 'left', choices: DESK_SIDES },
+        {
+          type: 'dropdown',
+          id: 'direction',
+          label: 'Direction',
+          default: 'next',
+          choices: [
+            { id: 'next', label: 'Next' },
+            { id: 'previous', label: 'Previous' },
+          ],
+        },
+      ],
+      callback: guarded(self, 'Next/previous person', async (o) => {
+        const g = requireGraphic(self, o.graphic, ['lowerThirds'], 'lower thirds widget')
+        const side = o.side === 'right' ? 'right' : 'left'
+        // Skip who is ready on the other side: making them ready here would empty that side
+        const other = deskSide(g, side === 'left' ? 'right' : 'left').ready?.id
+        const list = deskPeople(g).filter((p) => p.id !== other)
+        const next = stepEntryId(list, deskSide(g, side).ready?.id || null, o.direction)
+        if (!next) throw new Error('there is nobody else in the list')
+        await self.api.makeReady(g.id, { [side]: next })
+      }),
+    },
+
+    /* --------------------------------------------- info bar and programme */
+    info_bar_panel: {
+      name: 'Info bar: bar only / viewer message / up next',
+      options: [
+        graphicOption(bars, 'Info bar'),
+        { type: 'dropdown', id: 'panel', label: 'Variant', default: 'none', choices: INFO_BAR_PANELS },
+      ],
+      callback: guarded(self, 'Info bar', async (o) => {
+        const g = requireGraphic(self, o.graphic, ['infoBar'], 'info bar')
+        await self.api.patchGraphic(g.id, { data: { panel: o.panel } })
+      }),
+    },
+
+    programme_shift: {
+      name: 'Programme: move everything that still has to start',
+      options: [{ type: 'number', id: 'minutes', label: 'Minutes (+/−)', default: 5, min: -720, max: 720 }],
+      callback: guarded(self, 'Move the programme', async (o) => {
+        const minutes = int(o.minutes)
+        if (minutes) await self.api.shiftProgramme({ minutes })
+      }),
+    },
+
+    programme_late: {
+      name: 'Programme: “not started yet”',
+      description: 'Moves the item whose time has just passed, and everything after it, into the future again.',
+      options: [],
+      callback: guarded(self, 'Not started yet', async () => {
+        const late = programmeLate(self.state, self.serverNow())
+        if (!late) throw new Error('nothing in the programme should have started in the last half hour')
+        await self.api.shiftProgramme({ minutes: late.minutes, from: late.item.id })
+      }),
+    },
+
+    /* --------------------------------------------------- groups and clear */
+    clear: {
+      name: 'Clear: everything off air',
+      description: 'Groups that stay (such as DSK) are left alone.',
+      options: [],
+      callback: guarded(self, 'Clear', () => self.api.clear()),
+    },
+
+    clear_undo: {
+      name: 'Clear: put back',
+      description: 'Undo the last Clear, up to a minute later.',
+      options: [],
+      callback: guarded(self, 'Put back', () => self.api.putBack()),
+    },
+
+    group_visibility: {
+      name: 'Group: show / hide / toggle',
+      description: 'Hides a whole group (such as DSK) from the picture. Its widgets stay on and come back with it.',
+      options: [
+        { type: 'dropdown', id: 'group', label: 'Group', default: first(groups), choices: groups },
+        { type: 'dropdown', id: 'mode', label: 'Mode', default: 'toggle', choices: MODE_SHOW_HIDE_TOGGLE },
+      ],
+      callback: guarded(self, 'Group', async (o) => {
+        if (!findGroup(self.state, o.group)) throw new Error('this group is not in the active project')
+        await self.api.setGroupHidden(o.group, o.mode === 'toggle' ? 'toggle' : o.mode === 'hide')
       }),
     },
 

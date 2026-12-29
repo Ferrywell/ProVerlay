@@ -216,7 +216,9 @@ export default class ProVerlayInstance extends InstanceBase {
   /** Recompute running clocks / countdowns locally; only changed values are sent to Companion. */
   tick() {
     if (!this.hasState) return
+    const late = this.variableValues.late_title
     this.updateVariables(getTimeVariableValues(this.state, this.varKeys, this.serverNow()))
+    if (this.variableValues.late_title !== late) this.checkFeedbacks('programme_late')
   }
 }
 

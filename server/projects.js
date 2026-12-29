@@ -4,6 +4,7 @@ import { Transform } from 'stream'
 import { pipeline } from 'stream/promises'
 import path from 'path'
 import crypto from 'crypto'
+import { MOTION_FILE_RE, motionProblem } from '../public/shared/motion.js'
 import { BLANK_PROJECT, SEED_REGISTRY } from './projectSeed.js'
 import { getDataDir } from './paths.js'
 import { enqueueWrite, writeJsonAtomic, writeFileAtomic, renameWithRetry } from './writeQueue.js'
@@ -33,7 +34,7 @@ async function openZip(filePath) {
 }
 
 /** Asset types that may be uploaded, imported and served. No HTML; SVG is served with a sandbox CSP (app.js). */
-export const ASSET_EXT_RE = /\.(png|apng|jpe?g|webp|gif|svg|ttf|otf|woff2?)$/i
+export const ASSET_EXT_RE = /\.(png|apng|jpe?g|webp|gif|svg|ttf|otf|woff2?|json|webm)$/i
 
 /** Zip import limits (zip-bomb protection). */
 export const IMPORT_LIMITS = {
@@ -568,12 +569,42 @@ export async function saveAsset(projectId, filename, buffer) {
   if (!(await projectExists(projectId))) throw new HttpError(404, 'Project not found')
   const safe = path.basename(String(filename || '')).replace(/[^a-zA-Z0-9._-]/g, '_')
   if (!ASSET_EXT_RE.test(safe) || safe.startsWith('.')) {
-    throw badRequest('Unsupported file type. Allowed: png, apng, jpg, jpeg, webp, gif, svg, ttf, otf, woff, woff2')
+    throw badRequest('Unsupported file type. Allowed: png, apng, jpg, jpeg, webp, gif, svg, ttf, otf, woff, woff2, json (Lottie), webm')
+  }
+  if (MOTION_FILE_RE.test(safe)) {
+    let json = null
+    try {
+      json = JSON.parse(buffer.toString('utf8'))
+    } catch {
+      throw badRequest('This .json file is not valid JSON')
+    }
+    const problem = motionProblem(json)
+    if (problem) throw badRequest(`This .json file is ${problem}`)
   }
   const dir = assetsDir(projectId)
   await fs.mkdir(dir, { recursive: true })
-  await fs.writeFile(path.join(dir, safe), buffer)
+  const file = path.join(dir, safe)
+  const before = await fs.readFile(file).catch(() => null)
+  if (before?.equals(buffer)) return safe
+  if (before) await fs.copyFile(file, await assetTrashFile(projectId, safe))
+  await writeFileAtomic(file, buffer)
   return safe
+}
+
+/** Where a replaced or deleted file goes: <dataDir>/trash/assets-<project>/<time>-<name>. */
+async function assetTrashFile(projectId, filename) {
+  const dir = path.join(trashDir(), `assets-${projectId}`)
+  await fs.mkdir(dir, { recursive: true })
+  return path.join(dir, `${timestamp()}-${filename}`)
+}
+
+/** Move a file of the project to the trash folder (never a hard delete). */
+export async function deleteAsset(projectId, filename) {
+  const name = path.basename(String(filename || ''))
+  const file = path.join(assetsDir(projectId), name)
+  if (name !== filename || name.startsWith('.') || !ASSET_EXT_RE.test(name) || !(await pathExists(file))) throw new HttpError(404, 'File not found')
+  await renameWithRetry(file, await assetTrashFile(projectId, name))
+  return { ok: true, filename: name }
 }
 
 export async function listAssets(projectId) {

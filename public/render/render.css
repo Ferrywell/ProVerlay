@@ -1397,3 +1397,617 @@ html[data-preview-window] .score-canvas--no-bg {
   font-size: 30px;
   font-weight: 650;
 }
+
+/* Motion widget: the After Effects canvas fills the stage; boxes may move off it. */
+.graphic--motion,
+.graphic--motion .motion-root,
+.graphic--motion .motion-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.graphic--motion .motion-canvas svg {
+  display: block;
+}
+
+/* ── Info bar (public/render/info-bar.js), 1920-wide design ───────────── */
+@property --ib-tail {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+.graphic--infoBar {
+  width: 100%;
+  height: 100%;
+}
+
+.info-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1920px;
+  height: 230px;
+  transform: scale(var(--ib-scale, 1));
+  transform-origin: left bottom;
+  font-family: var(--brand-font);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.info-bar [hidden] { display: none !important; }
+.info-bar.ib--caps :is(.ib-date, .ib-topic, .ib-ticker) { text-transform: uppercase; }
+
+.ib-clock,
+.ib-date {
+  position: absolute;
+  left: 96px;
+  width: 204px;
+  display: grid;
+  place-items: center;
+}
+
+.ib-clock {
+  top: 32px;
+  height: 74px;
+  color: var(--ib-clocktext);
+  font-size: 38px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.ib-date {
+  top: 116px;
+  height: 60px;
+  background: var(--ib-box);
+  color: var(--ib-boxtext);
+  font-size: 28px;
+}
+
+/* Two clock colours: a slow wave from one to the other and back. */
+.ib-shine {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ib-shine::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 -1000px;
+  width: 2000px;
+  background: linear-gradient(90deg, var(--ib-clock), var(--ib-clock2), var(--ib-clock)) 0 0 / 1000px 100%;
+  animation: ib-shine 2s linear infinite;
+}
+
+@keyframes ib-shine {
+  to { transform: translateX(1000px); }
+}
+
+/* Bar and panels are cross-faded by adding them up (see switchPanel). */
+.ib-mix {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+.ib-main {
+  position: absolute;
+  left: 325px;
+  top: 0;
+  width: 1499px;
+  height: 176px;
+  -webkit-mask-image: linear-gradient(90deg, #000 965px, rgb(0 0 0 / var(--ib-tail)) 965px);
+  mask-image: linear-gradient(90deg, #000 965px, rgb(0 0 0 / var(--ib-tail)) 965px);
+}
+
+.ib-panel {
+  position: absolute;
+  left: 1316px;
+  top: 0;
+  width: 508px;
+  height: 176px;
+  mix-blend-mode: plus-lighter;
+}
+
+.up-next {
+  position: relative;
+  width: calc(var(--un-width, 0px) * var(--ib-scale, 1));
+  height: calc(56px * var(--ib-scale, 1));
+  font-family: var(--brand-font);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Two strips of different widths cross-fade around the same middle. */
+.up-next .ib-mix {
+  inset: 0 auto auto 0;
+  width: var(--un-width, 0px);
+  height: 56px;
+  transform: scale(var(--ib-scale, 1));
+  transform-origin: left top;
+}
+
+.up-next .ib-panel {
+  left: 50%;
+  display: flex;
+  width: max-content;
+  height: 56px;
+  transform: translateX(-50%);
+}
+
+.un-when,
+.un-what {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+}
+
+.un-when { color: var(--ib-clocktext); }
+.un-what { gap: 12px; background: var(--ib-box); color: var(--ib-boxtext); }
+.un-what .ib-next-title { font-size: 33px; }
+
+.un-dot {
+  width: 18px;
+  height: 18px;
+  margin-right: 14px;
+  border-radius: 50%;
+  background: var(--ib-dot);
+}
+
+.un-faces { display: grid; }
+
+.un-faces .ib-face {
+  position: static;
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0;
+}
+
+.un-time { font-size: 33px; font-weight: 900; }
+.un-time i { display: inline-block; width: 0.61em; font-style: normal; text-align: center; }
+.un-time .ib-colon { width: 0.3em; }
+
+/* ── Programme board and countdown card (public/render/cards.js) ──────── */
+/* The countdown card is placed; the programme board is a full screen graphic (see below) */
+.countdown-card {
+  position: relative;
+  width: calc(var(--card-w) * var(--ib-scale, 1));
+  height: calc(var(--card-h) * var(--ib-scale, 1));
+  font-family: var(--brand-font);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.countdown-card { --card-w: 906px; --card-h: 861px; transition: opacity 0.4s linear; }
+.countdown-card.is-over { opacity: 0; }
+
+.cc-design {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform: scale(var(--ib-scale, 1));
+  transform-origin: left top;
+}
+
+:is(.programme-board, .countdown-card) [hidden] { display: none; }
+
+.pb-box {
+  position: absolute;
+  left: 196px;
+  top: 205px;
+  width: 1528px;
+  height: 774px;
+}
+
+.pb-head {
+  position: absolute;
+  inset: -20px 0 auto;
+  height: 128px;
+  display: grid;
+  place-items: center;
+  color: var(--ib-title);
+  font-size: 122px;
+  font-weight: 900;
+}
+
+.pb-cards {
+  position: absolute;
+  inset: 177px 0 auto;
+  height: 370px;
+  isolation: isolate;
+}
+
+.pb-row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  mix-blend-mode: plus-lighter;
+}
+
+.pb-card { display: flex; flex-direction: column; }
+
+.pb-what {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 31px var(--pb-pad);
+  overflow: hidden;
+  background: var(--ib-box);
+  color: var(--ib-boxtext);
+  white-space: normal;
+}
+
+.pb-what span { display: inline-block; vertical-align: top; }
+.pb-title { font-size: 66px; font-weight: 900; line-height: 1.04; }
+.pb-sub { font-size: 30px; line-height: 1.1; }
+
+.pb-time {
+  position: relative;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--pb-pad);
+  color: var(--ib-clocktext);
+  font-size: 36px;
+  font-weight: 900;
+}
+
+.pb-logo {
+  position: absolute;
+  left: 0;
+  top: 629px;
+  width: 100%;
+  height: 147px;
+  object-fit: contain;
+}
+
+.cc-design { background: var(--ib-box); }
+
+.cc-logo {
+  position: absolute;
+  left: 86px;
+  top: 114px;
+  width: 734px;
+  height: 392px;
+  object-fit: contain;
+}
+
+.cc-text,
+.cc-label,
+.cc-count {
+  position: absolute;
+  left: 86px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+}
+
+.cc-text { top: 571px; color: var(--ib-boxtext); font-size: 50px; font-weight: 900; }
+
+.cc-clock {
+  position: absolute;
+  inset: auto 0 0;
+  height: 180px;
+  color: var(--ib-clocktext);
+}
+
+.cc-label { top: 40px; font-size: 42px; }
+.cc-count { top: 38px; left: auto; right: 90px; font-size: 90px; font-weight: 900; }
+.cc-time i { display: inline-block; width: 0.61em; font-style: normal; text-align: center; }
+.cc-time .ib-colon { width: 0.3em; }
+
+.cc-line {
+  position: absolute;
+  inset: auto 0 0;
+  height: 13px;
+  background: rgb(0 0 0 / 0.15);
+}
+
+.cc-line i {
+  display: block;
+  height: 100%;
+  background: var(--ib-line);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+.ib-tip {
+  position: absolute;
+  top: 6px;
+  width: 60px;
+  height: 27px;
+}
+
+.ib-tip--left { left: 33px; fill: var(--ib-bar); }
+.ib-tip--right { right: 33px; fill: var(--ib-box); transform: scaleX(-1); }
+
+.ib-topic {
+  position: absolute;
+  inset: 32px 0 auto;
+  height: 74px;
+  padding-left: 31px;
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  background: var(--ib-bar);
+  color: var(--ib-bartext);
+  font-size: 38px;
+  font-weight: 900;
+}
+
+.ib-topic span { flex: none; }
+
+.ib-dot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ib-ticker {
+  position: absolute;
+  inset: 116px 0 auto;
+  height: 60px;
+  overflow: hidden;
+  background: var(--ib-box);
+  color: var(--ib-boxtext);
+  font-size: 28px;
+  transition: opacity 0.3s linear;
+}
+
+.ib-ticker.is-empty { opacity: 0; }
+
+.ib-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  will-change: transform;
+}
+
+.ib-copy { flex: none; }
+.ib-copy b { display: inline-block; min-width: 22px; padding: 0 11px; text-align: center; }
+.ib-copy b:empty { padding: 0; }
+
+.ib-message {
+  position: absolute;
+  inset: 32px 0 0;
+  display: grid;
+  place-items: center;
+  background: var(--ib-box);
+  color: var(--ib-messagetext);
+  font-size: 25px;
+  line-height: 1.12;
+  text-align: center;
+}
+
+.ib-message span {
+  max-width: 452px;
+  white-space: pre-line;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.ib-next-when,
+.ib-next-what {
+  position: absolute;
+  top: 32px;
+  bottom: 0;
+}
+
+.ib-next-when {
+  left: 0;
+  width: 181px;
+  color: var(--ib-clocktext);
+  font-size: 27px;
+}
+
+.ib-next-when span { display: table; line-height: 28px; }
+
+/* "Up next at" and the countdown take turns: first out, then in. */
+.ib-face {
+  position: absolute;
+  inset: 0;
+  padding: 18px 0 0 24px;
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+
+.ib-face.is-on {
+  opacity: 1;
+  transition-delay: 0.3s;
+}
+
+.ib-next-when .ib-count {
+  position: absolute;
+  left: 24px;
+  bottom: 14px;
+  font-size: 48px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ib-count i { display: inline-block; width: 0.61em; font-style: normal; text-align: center; }
+.ib-count .ib-colon { width: 0.3em; }
+
+/* "Now": the start itself, so no text above it */
+.is-now .ib-face--countdown > span:first-child { display: none; }
+.un-when .ib-face--countdown { min-width: 0; }
+.is-now .un-faces .ib-face--countdown { justify-content: center; }
+
+.ib-play {
+  position: absolute;
+  left: 26px;
+  bottom: 18px;
+  border: solid transparent;
+  border-width: 12px 0 12px 21px;
+  border-left-color: currentColor;
+}
+
+.ib-next-what {
+  right: 0;
+  width: 318px;
+  background: var(--ib-bar);
+  color: var(--ib-bartext);
+}
+
+.ib-next-what span { position: absolute; right: 30px; }
+.ib-next-title { top: 22px; font-size: 64px; font-weight: 900; }
+.ib-next-sub { bottom: 17px; font-size: 27px; }
+
+/* ── Full screen graphics: results, title card and programme board (public/render/cards.js, full-screen.js) ── */
+.graphic-layer--full { z-index: 5; }
+
+.graphic-layer--full > .graphic,
+.full-screen,
+.fs-back,
+.fs-clip,
+.fs-content {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.full-screen {
+  --ib-dot: var(--ib-headtext);
+  overflow: hidden;
+  font-family: var(--brand-font);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The clips are small and soft: scaling them up costs next to nothing */
+.fs-clip { object-fit: fill; opacity: 0; }
+
+.fs-content { opacity: 0; }
+.full-screen.is-in .fs-content { opacity: 1; transition: opacity 0.4s linear; }
+.full-screen.is-in.has-entrance .fs-content { transition-delay: 0.44s; }
+.title-card.is-in.has-entrance .fs-content { transition: none; }
+.full-screen.is-out .fs-content,
+.full-screen.is-in.is-out .fs-content { opacity: 0; transition: opacity 0.28s linear; }
+
+.fs-design {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1920px;
+  height: 1080px;
+  isolation: isolate;
+  transform: translate(-50%, -50%) scale(var(--ib-scale, 1));
+}
+
+/* Old and new are added up while they fade */
+.rs-face,
+.tc-face {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  mix-blend-mode: plus-lighter;
+}
+
+.rs-face { left: 260px; width: 1400px; }
+.rs-face span { display: inline-block; }
+
+.rs-head {
+  margin-bottom: 40px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--ib-headtext);
+}
+
+.rs-title { font-size: 122px; font-weight: 900; }
+.rs-sub { font-size: 50px; }
+.rs-sub:empty { display: none; }
+
+.rs-label,
+.rs-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 60px;
+}
+
+.rs-label {
+  height: 72px;
+  color: var(--ib-clocktext);
+  font-size: 38px;
+}
+
+/* The moving gold is made for narrow boxes; this one is 1400 px wide */
+.rs-label::before { width: 3000px; }
+
+.rs-row {
+  height: var(--rs-row);
+  background: var(--ib-box);
+  color: var(--ib-boxtext);
+  font-size: calc(var(--rs-row) * 0.48);
+}
+
+.rs-row + .rs-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 60px auto;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.16;
+}
+
+.rs-row b { width: 100px; font-weight: 900; }
+.rs-who { flex: 1; }
+.rs-row > span { display: flex; align-items: center; }
+.rs-row > i { margin-right: 60px; font-size: 0.7em; font-style: normal; }
+.rs-value { font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+
+.tc-face {
+  left: 0;
+  top: 532.6px;
+  width: 100%;
+  color: var(--ib-text);
+  font-family: var(--tc-font);
+  font-size: var(--tc-size, 184px);
+  font-weight: 900;
+}
+
+.tc-face.is-uppercase { text-transform: uppercase; }
+
+/* A line is as high as its capitals: the empty <i> puts the baseline at the bottom */
+.tc-line {
+  height: 132px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+}
+
+.tc-line + .tc-line { margin-top: 27px; }
+.tc-line i { width: 0; height: 132px; }
+.tc-line span { line-height: 0; }
+
+/* The lines rise from behind an edge just below them (see riseTitle) */
+.tc-face.is-rising .tc-line { clip-path: inset(-100px -100px -12px); }

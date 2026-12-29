@@ -71,8 +71,11 @@ widgets. Your data is stored in:
 
 | Screen | URL | Use it for |
 |--------|-----|-----------|
-| Dashboard | `/control` | Setting up projects and widgets, going live (desktop) |
-| Operator | `/operator` | Live control on a phone or tablet: scores, clock, toggles |
+| Show | `/show` | Running the show, on a Mac, iPad or iPhone |
+| Running text | `/ticker` | Only the lines of the ticker and the info bar, for somebody else |
+| Prepare | `/data` | All names, texts, times and data sources in tables |
+| Set up | `/control` | Setting up projects and widgets (desktop) |
+| Operator (old) | `/operator` | Live control on a phone or tablet: scores, clock, toggles |
 | Render | `/render` | The output page you load in OBS/vMix (transparent, 1920×1080) |
 
 All screens stay in sync over Socket.io: a change on one shows up on the others
@@ -109,6 +112,22 @@ the font they already have.
 
 You can also just keep working in the default **New client** project; projects are
 only a way to keep shows apart.
+
+### The brand of a project
+
+Open **Set up → Project and brand**. At the top is everything that belongs to the brand.
+
+1. **Drop the whole brand folder** on the page, or use *Add files* or *Add a folder*. ProVerlay
+   sorts logos, fonts, animations and backgrounds, and says which files it left out.
+2. Choose the colors, the font and the files. **Fill in from the widgets and files** suggests what
+   your widgets use now. The example on the right shows it; nothing is on air until **Save brand**.
+3. **Use in all widgets** lets every widget follow the brand (with *Undo*). A widget with something
+   of its own is listed with **Follow the brand**. Existing widgets change only when you choose this.
+
+**Replace** puts a new file in the place of the old one, everywhere it is used; a widget shows it the
+next time it goes live. **Delete** says where a file is used first. Replaced and deleted files go to
+the `trash` folder in the data directory. A font or file that is used but missing is reported at the
+top, with where it is used. That is only a report: nothing changes by itself.
 
 ### Manage projects (rename, duplicate, delete)
 
@@ -180,6 +199,14 @@ Sheet, a CSV or an Excel file, and text fields can use variables such as
 `{{event.title}}` or `{{home.score}}`. Open **Data** in the header. See
 [DATA-SOURCES.md](DATA-SOURCES.md).
 
+### Look everything over before the show
+
+**Prepare** shows what may need a look: a name without a role, a double line, a test text. The number
+is next to each list, the note under the row; **Only what needs a look** hides the rest.
+**Show check** is one list for just before the show: files and fonts, whether vMix or OBS has the
+output open, the programme and the clock, what is already on air, and the chosen results. It is only
+advice, and never changes or blocks anything.
+
 ### Custom CSS per project
 
 For a look the settings cannot give you (a client-specific scorebug, other corner radii,
@@ -192,7 +219,7 @@ a background plate), every project can have its own stylesheet. Open the project
 3. Leave the editor empty and save to remove the custom CSS again.
 
 Example: give the hockey clock a project asset as background (upload `plate.png` under
-**Assets** first):
+**All files** first):
 
 ```css
 .hockey-clock {
@@ -244,9 +271,45 @@ computer's IP address. More detail: [OBS-VMIX.md](OBS-VMIX.md).
 - The **solo** button next to the link icon shows the widget on its own solo URL,
   independently of the combined output.
 - Cards show a **Combined** and/or **Solo source** badge while they are on air.
+- **Groups**: drag a widget by its handle (or focus the handle and use the arrow keys) to move it to a
+  group. The eye button hides the whole group from the picture; its widgets stay on and come back with it.
+- **Clear** takes everything off air, except groups marked "stays on after Clear" (such as **DSK**).
+  **Put back** undoes it.
 - **Preview** in the header opens the render page so you can check what is on air.
 
 ## 7. Operator on iPad or iPhone
+
+Open **Show** (`/show`). It is the same page as on the Mac: choose a widget on the left, its
+controls are on the right. On a phone there are four tabs: **On air** (Clear, the groups and
+everything in the picture), **Names**, **Programme** and **All**.
+
+- Red with LIVE is in the picture, *Take off* removes it. Blue is *Go live*. Another full screen
+  graphic on air? Then the button says *Switch* and the new one takes its place.
+- The pencil next to a name corrects it, also while it is in the picture.
+- *Role in capitals* in the settings of the Lower thirds widget shows every role in capitals. The list
+  keeps what you typed, so switching it off brings that back.
+
+The quickest way to get there: **Open on iPad** in the header of the Mac shows an address and a QR
+code to scan. The iPad or phone has to be on the same network. The code opens **Running text**
+(`/ticker`), a page with only the lines of the ticker and the info bar: safe to hand to somebody else,
+because nothing on it takes a graphic on or off air. Under **Opens** you can choose the whole Show page
+instead. There is no password, so anybody on the network who types another address gets the other pages.
+
+### Start a programme item by hand
+
+"Up next" follows the clock by itself. Press **▶** behind an item (under *Edit programme*) to start
+it now. What comes after it keeps its time; if one of those times has passed already, everything after
+it moves along with the same time in between. **Undo** is in the message at the bottom, **Back to the
+planned times** puts the whole plan back. The next day that happens by itself, so you can rehearse.
+
+### Show the results graphic without a race
+
+In the settings of a Results widget, choose **Test results (made up, for a demo)** as the event, then
+a distance on its card. Every time you go live the race starts again: four skaters are in, two more
+follow every five seconds, and after about 20 seconds the result is official. The skaters do not exist.
+Use a separate widget for it, so the real one keeps its event.
+
+The old operator page still works, see below.
 
 1. Connect the iPad/iPhone to the **same Wi-Fi network** as the computer running
    ProVerlay.
@@ -263,8 +326,8 @@ F1 timing, ticker, lower thirds, quiz) with large touch controls.
   that widget, or **All** to see them all. A red dot means the widget is on air.
   The choice is remembered; links like `/operator?focus=<id>` open one widget.
 - Every widget is one card, the same as in the dashboard's Operate panel and on
-  `/operate/<id>`: the header has the **ON AIR** badge and **Go live** /
-  **Take off air**; below it are the main controls (score −/+, **Start clock** /
+  `/operate/<id>`: the header has the **LIVE** badge and **Go live** /
+  **Take off**; below it are the main controls (score −/+, **Start clock** /
   **Pause clock**, period, people, questions, messages).
 - **More controls** holds the rest: exact minute/second, ±1s/15s/1 min, stoppage
   time, hide clock, quarter length, team colours, ticker speed and font size.

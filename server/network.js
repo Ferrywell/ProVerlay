@@ -26,7 +26,7 @@ export function getLocalAddresses(nets = os.networkInterfaces()) {
 
 export function buildNetworkUrls(port) {
   const addresses = getLocalAddresses()
-  const paths = ['operator', 'control', 'render']
+  const paths = ['show', 'operator', 'control', 'render']
   const urls = {
     localhost: paths.map((p) => `http://localhost:${port}/${p}`),
     lan: []

@@ -439,13 +439,67 @@ a {
   box-shadow: inset 0 0 0 1px var(--pv-border-strong);
 }
 
+.pill--ready {
+  gap: 0.3rem;
+  color: var(--pv-accent);
+  box-shadow: inset 0 0 0 1.5px var(--pv-accent);
+  font-weight: 700;
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+}
+
+.pill--ready::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+.pill--next {
+  background: var(--pv-warning-tint);
+  color: var(--pv-warning);
+  box-shadow: inset 0 0 0 1px var(--pv-warning-ring);
+  font-weight: 600;
+  min-width: 0;
+}
+
+/* Blue: press here. Red: in the picture now. */
 .button--go-live {
-  background: var(--pv-on-air);
+  background: var(--pv-accent-fill);
   color: var(--pv-on-fill);
 }
 
 .button--go-live:hover {
+  background: var(--pv-accent-fill-hover);
+}
+
+.button--take-off {
+  background: var(--pv-on-air);
+  color: var(--pv-on-fill);
+}
+
+.button--take-off:hover {
   background: var(--pv-on-air-hover);
+}
+
+.button--go-live::before,
+.button--take-off::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 10px;
+  margin-right: 0.45rem;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.button--take-off::before {
+  height: 9px;
+  clip-path: none;
+  border-radius: 1px;
 }
 
 .button.is-pending,
@@ -953,6 +1007,30 @@ input[type='color']:focus-visible {
   font-weight: 600;
 }
 
+.pv-subnav {
+  display: flex;
+  gap: var(--pv-space-2xs);
+  padding: var(--pv-space-2xs) var(--pv-space-lg);
+  border-bottom: 0.5px solid var(--pv-separator);
+}
+
+.pv-subnav__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  border-radius: var(--pv-radius-sm);
+  color: var(--pv-text-secondary);
+  font-size: var(--pv-type-footnote);
+  font-weight: 500;
+}
+
+.pv-subnav__link:hover,
+.pv-subnav__link.is-current {
+  background: var(--pv-gray-fill);
+  color: var(--pv-text);
+}
+
 .pv-app-header__sync {
   white-space: nowrap;
 }
@@ -1024,6 +1102,58 @@ input[type='color']:focus-visible {
   left: auto;
   right: 0;
   min-width: 16rem;
+}
+
+/* "Open on iPad": address and QR code */
+.pv-open-on {
+  position: relative;
+}
+
+.pv-popover.pv-open-on__panel {
+  left: auto;
+  right: 0;
+  gap: var(--pv-space-sm);
+  width: 17rem;
+  max-height: calc(100vh - 80px);
+  padding: var(--pv-space-md);
+  text-align: center;
+}
+
+.pv-popover.pv-open-on__panel[hidden] {
+  display: none;
+}
+
+.pv-open-on__panel p {
+  margin: 0;
+}
+
+.pv-open-on__title {
+  font-weight: 600;
+}
+
+.pv-open-on__code svg {
+  display: block;
+  width: 100%;
+  border-radius: var(--pv-radius-sm);
+}
+
+.pv-open-on__url {
+  font-size: var(--pv-type-subhead);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.pv-open-on__note {
+  color: var(--pv-text-secondary);
+  font-size: var(--pv-type-footnote);
+}
+
+/* A phone does not need the address of the page it is on */
+@media (max-width: 767px) {
+  .pv-open-on {
+    display: none;
+  }
 }
 
 .pv-popover__heading {

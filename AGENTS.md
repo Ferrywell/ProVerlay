@@ -132,7 +132,7 @@ Environment (browser, OS)
 - Beta tester blokkeert op ontbrekende features → noteer in `docs/qa/BLOCKERS.md`
 - Reddit/design filosofie: `.cursor/skills/frontend-design/REFERENCE.md`
 
-## Huidige status (v0.11.0)
+## Huidige status (v0.12.0)
 
 | Component | Status |
 |-----------|--------|

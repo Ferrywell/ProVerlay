@@ -15,6 +15,8 @@ import { fileURLToPath } from 'url'
 import { getState } from './state.js'
 import { getDataDir } from './paths.js'
 import { experimentalFeatures } from './experimental.js'
+import { liveResults } from './isuResults.js'
+import { resultsKey } from '../public/shared/results.js'
 import { f1DebugStatus } from './f1Timing.js'
 import { listDataSources, sourceWhere } from './dataSources.js'
 import { debugEntries } from './debugLog.js'
@@ -47,6 +49,12 @@ export function graphicOrigin(graphic, { sources = [], f1 = [] } = {}) {
       return { kind: 'multiviewer', label: `MultiViewer live timing (${state})`, detail: mv?.url || '', variables }
     }
     return { kind: 'manual', label: `Manual driver list (${tower?.manualRows ?? 0} rows)`, detail: '', variables }
+  }
+  const isu = graphic.type === 'results' ? resultsKey(graphic.data) : ''
+  if (isu) {
+    const status = liveResults().find((r) => r.key === isu)?.status
+    const state = status?.error || (status?.updatedAt ? `updated ${status.updatedAt}` : 'waiting for data')
+    return { kind: 'isu', label: `ISU Results (${state})`, detail: isu, variables }
   }
   if (binding?.sourceId) {
     const source = sources.find((s) => s.id === binding.sourceId)

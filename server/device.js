@@ -9,6 +9,5 @@ export function detectDevice(userAgent = '') {
 export function preferredDashboard(device, query = {}) {
   if (query.view === 'control') return 'control'
   if (query.view === 'operator') return 'operator'
-  if (device === 'mobile' || device === 'tablet') return 'operator'
-  return 'control'
+  return 'show'
 }

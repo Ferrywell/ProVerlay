@@ -88,6 +88,15 @@ backoff); the upgrade script removes them from existing connections.
 | Lower thirds: show speaker (`lower_third_show`)               | speaker                                                    | lowerThirdShow                     |
 | Lower thirds: next / previous speaker (`lower_third_step`)    | graphic, direction, wrap                                   | lowerThirdShow                     |
 | Lower thirds: hide (`lower_third_hide`)                       | graphic                                                    | lowerThirdShow                     |
+| Lower thirds: left / right on and off air (`desk_take`) | lower thirds, side (left, right, both), mode | lowerThirds |
+| Lower thirds: make somebody ready (`desk_ready`) | person, side | lowerThirds |
+| Lower thirds: next / previous person ready (`desk_ready_step`) | lower thirds, side, direction | lowerThirds |
+| Info bar: bar only / viewer message / up next (`info_bar_panel`) | info bar, variant | infoBar |
+| Programme: move (`programme_shift`) | minutes (+/−) | (project) |
+| Programme: not started yet (`programme_late`) |  | (project) |
+| Clear: everything off air (`clear`) |  | (project) |
+| Clear: put back (`clear_undo`) |  | (project) |
+| Group: show / hide / toggle (`group_visibility`) | group, mode | (project) |
 | Image: show image (`image_show`)                              | image                                                      | image                              |
 | Image: next / previous image (`image_step`)                   | graphic, direction, wrap                                   | image                              |
 | Image: hide (`image_hide`)                                    | graphic                                                    | image                              |

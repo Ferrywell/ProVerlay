@@ -11,6 +11,97 @@ material. The entries below are reconstructed from that history; the tags
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-29
+
+Run a complete show from one page: programme, lower thirds, info bar, results and a brand that every
+widget follows, plus a safe page for whoever looks after the running text.
+
+### Added
+
+- **Brand**: drop a whole folder of logos, fonts, animations and backgrounds, choose colors, font and
+  files once, and let every widget follow. Exceptions are listed; an example that is not on air
+  shows changes before you save. Existing widgets change only with *Use in all widgets* (with undo).
+- Files can be replaced and deleted; the old ones go to the trash folder. Missing files and fonts are
+  reported, with where they are used.
+- **Prepare**: a count of what needs a look per list, a note under the row, and one button to see only
+  those rows. Spreadsheets and variables are behind one line. Made for iPad and iPhone too.
+- **Show check** on Prepare: one list to go through before the show. Only advice.
+- **Open on iPad** in the header: an address and a QR code to scan. It opens a page with only the
+  running text (`/ticker`): add, remove and switch lines, nothing else. The whole Show page is a
+  second choice in the same window.
+- Programme: a **play button** behind every item starts it now. Later items keep their time, or move
+  along when one of them has passed. Undo, one button back to the planned times, and the next day
+  the plan is back by itself.
+- Results: **Test results**, an event with made-up skaters that fills up while it is on air, to show
+  the graphic without a race or the internet. Show check warns when it is on air.
+- Lower thirds: **Role in capitals**, a switch in the settings of the widget.
+- **Show page** (`/show`): everything to run a show on one page, on a Mac, an iPad and an iPhone.
+  All widgets on the left, the controls of the chosen one on the right; on a phone four tabs
+  (On air, Names, Programme, All). It is the page ProVerlay opens with. The menu has three
+  places: Show, Prepare (the Data page) and Set up (widgets, layout, project and brand). The
+  old operator page stays available in the menu.
+- **One vocabulary for live** on every page: red and LIVE is in the picture, blue is *Go live*,
+  a red *Take off* takes it away, a half circle is ready, orange is who comes next.
+- **Full screen graphics take turns**: a new one takes the place of the one on air. The old one
+  stays under the entrance of the new one, so there is never a hole in between.
+- **Lower thirds**: a pencil next to every name corrects it on the spot, also while it is in the
+  picture. Adding a guest is always above the list, and a new guest comes first.
+- **Programme**: one list per project with what comes next and when, on the dashboard and the
+  operator page. "Up next" graphics follow it and go on to the next item by themselves. Running
+  late: move everything that still has to start by a minute or five.
+- **Programme board widget**: the programme as a row of cards (title, addition and time) with a
+  title and a logo, on a transparent background. It moves on by itself when an item starts.
+- **Countdown card**: the Stream countdown can also be a card with logo, two texts, a large clock
+  and a line that fills up during the last minutes (*Edit settings → Design*).
+- **Up next widget**: the next item of the programme with its time and countdown on one
+  narrow line, in any place and size. Its texts (such as "Up next in") are on the operator card.
+- **Info bar widget**: clock, date, topic and running text as one bar. On the right it makes
+  room for a viewer message or an "up next" block with a cross-fade, while the clock, the
+  topic and the running text carry on. The running text is a list of messages that are
+  switched on one by one (new ones start off), as in the Ticker widget; a line that is switched
+  off first runs out of view, and nothing jumps. "Up next" alternates between the time and a
+  countdown, and keeps the countdown in the last minutes. The bar can fade out while chosen lower thirds are on air.
+- **Motion widget (beta)**: play After Effects animations exported as Lottie (`.json`,
+  Bodymovin) as sharp, scalable layers. The entrance plays on *Go live*, the design stays
+  on air until it is taken off, then the exit plays (After Effects markers `in`, `hold`
+  and `out`; a precomp named `[loop] …` keeps moving during the hold). Text, font, colour,
+  size, position and visibility can be adjusted per layer; the file itself never changes,
+  so every layer can go back to the design. Texts are on the operator card.
+
+- **Lower thirds** widget: one list of people for a lower third on the left and one on the right.
+  Make somebody ready on a side, then put left, right or both on air; the same button takes them
+  off. Choosing somebody never changes what is on air; "Switch" plays the exit and then the
+  entrance. Together, the right one comes in a few frames later and goes out a few earlier.
+- **Show data** on the Data page: the lists and texts of all widgets (programme, people, running
+  text, quiz, titles) as tables, with paste from a spreadsheet. Lower thirds and the info bar can
+  be linked to a data source; the programme can be copied from one.
+- The programme on the dashboard opens in the right-hand panel, like a widget.
+- **Groups**: put widgets in groups on the dashboard (drag, or the arrow keys on the handle) and hide a
+  whole group with one eye button; its widgets stay on and come back with it. Every project has a **DSK** group.
+- **Clear** takes everything off air except groups that stay (such as DSK); **Put back** undoes it.
+- Programme: earlier as well as later, **Not yet** for an item that has not started on time, and a text
+  such as "Now" at 0:00 (text and duration are adjustable).
+- Companion module 1.2.0: lower thirds left and right, Clear, groups, info bar variants and the programme,
+  with a **Show** section in the presets. "On air" is off while the group of a widget is hidden.
+- **Title card** widget: a title over the full picture, line by line.
+- Full screen graphics (Results, Title card and Programme board) can play a moving background themselves: small
+  `.webm` files for entrance, loop and exit, with transparency. Out: first the contents, then the
+  background. Without files the background stays transparent, for a video in vMix or OBS.
+- **Results** widget: the first few of a speed skating race, or the standings of an allround or
+  sprint championship, live from ISU Results, as a full screen graphic. The operator chooses the distance and puts it on
+  air; a result that is not official yet is labelled as provisional. Without internet the last
+  result stays, and **Edit by hand** takes it over so it can be corrected or typed in.
+
+### Changed
+
+- The Design tab is hidden; switch it on in the menu (•••) under *Settings*.
+
+### Fixed
+
+- Stream countdown: *Hide when expired* left the clock standing on 0:01; it now disappears at 0:00.
+- Uploaded project fonts were loaded again on the render page at every change; now only when
+  the fonts themselves change.
+
 ## [0.11.0] - 2026-11-18
 
 Update ProVerlay from inside the app, and a Debug console that shows what the server and
@@ -380,7 +471,9 @@ and a clean repository.
   operator, scoreboard editor, render page for OBS/vMix, project system with
   `.proverlay` export/import, and the Bitfocus Companion module.
 
-[Unreleased]: https://github.com/Ferrywell/ProVerlay/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/Ferrywell/ProVerlay/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Ferrywell/ProVerlay/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/Ferrywell/ProVerlay/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Ferrywell/ProVerlay/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Ferrywell/ProVerlay/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Ferrywell/ProVerlay/compare/v0.8.0...v0.9.0

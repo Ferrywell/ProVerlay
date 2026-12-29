@@ -1,6 +1,13 @@
 import crypto from 'crypto'
 import { defaultMatchData } from './matchClock.js'
 import { defaultF1Drivers } from './f1Timing.js'
+import { UP_NEXT_SCALE } from '../public/shared/up-next.js'
+import { BOARD_COUNT, BOARD_SCALE } from '../public/shared/programme-board.js'
+import { DESK_DELAY, SIDE_IDS } from '../public/shared/lower-third-desk.js'
+import { BACKGROUND_DEFAULTS, BRAND, TITLE_SCALE } from '../public/shared/full-screen.js'
+import { RESULTS_COUNT, RESULTS_SCALE } from '../public/shared/results.js'
+import { COUNTDOWN_CARD_SCALE, COUNTDOWN_LINE_MINUTES } from '../public/shared/countdown-card.js'
+import { INFO_BAR_CROSSFADE_MS, INFO_BAR_SPEED } from '../public/shared/info-bar.js'
 import { experimentalFlagForType, isExperimentalEnabled } from './experimental.js'
 
 export function defaultHockeyScorebugData() {
@@ -136,6 +143,13 @@ export function defaultStreamCountdownData() {
     color: '#1d1d1f',
     fontFamily: '',
     hideWhenExpired: false,
+    design: 'plain',
+    text: 'Starting soon…',
+    label: 'Starts in',
+    lineMinutes: COUNTDOWN_LINE_MINUTES.fallback,
+    logo: BRAND,
+    scale: COUNTDOWN_CARD_SCALE.fallback,
+    colors: {},
     layout: {
       refWidth: 480,
       refHeight: 140,
@@ -156,6 +170,10 @@ export function defaultStreamCountdownData() {
  *   quizShow                          top-left    (panel itself sits left, see data.panel)
  *   f1Timing                          custom      (left side, data.placementFree; experimental)
  *   image                             center      (free placement, original size)
+ *   motion                            full canvas (the design places itself, plus data.placement)
+ *   infoBar                           full canvas (fixed place at the bottom)
+ *   upNext                            custom, top center
+ *   programmeBoard, results, titleCard  full screen, not placed
  * Only newly created widgets use these; existing projects keep their positions.
  */
 const GRAPHIC_TEMPLATES = {
@@ -240,6 +258,112 @@ const GRAPHIC_TEMPLATES = {
     operator: true,
     data: defaultImageData()
   }),
+  motion: (name) => ({
+    type: 'motion',
+    name,
+    visible: false,
+    soloVisible: false,
+    position: 'center',
+    operator: true,
+    data: defaultMotionData()
+  }),
+  infoBar: (name) => ({
+    type: 'infoBar',
+    name,
+    visible: false,
+    soloVisible: false,
+    position: 'bottom-full',
+    operator: true,
+    transition: { in: 'fade', out: 'fade', duration: 400 },
+    data: defaultInfoBarData()
+  }),
+  upNext: (name) => ({
+    type: 'upNext',
+    name,
+    visible: false,
+    soloVisible: false,
+    position: 'custom',
+    operator: true,
+    transition: { in: 'fade', out: 'fade', duration: 400 },
+    data: {
+      scale: UP_NEXT_SCALE.fallback,
+      crossfadeMs: INFO_BAR_CROSSFADE_MS,
+      colors: {},
+      placementFree: { x: 50, y: 7.2 }
+    }
+  }),
+  lowerThirds: (name) => ({
+    type: 'lowerThirds',
+    name,
+    visible: false,
+    soloVisible: false,
+    position: 'center',
+    operator: true,
+    transition: { in: 'auto', out: 'auto', duration: 450 },
+    data: {
+      people: [],
+      delay: DESK_DELAY.fallback,
+      roleCaps: false,
+      font: '',
+      ...Object.fromEntries(SIDE_IDS.map((side) => [side, { src: '', layers: [], personId: '', liveId: '', name: '', role: '', on: true }]))
+    }
+  }),
+  programmeBoard: (name) => ({
+    type: 'programmeBoard',
+    name,
+    visible: false,
+    soloVisible: false,
+    position: 'custom',
+    operator: true,
+    transition: { in: 'auto', out: 'auto', duration: 400 },
+    data: {
+      title: 'PROGRAMME',
+      show: 'upcoming',
+      count: BOARD_COUNT.fallback,
+      logo: BRAND,
+      scale: BOARD_SCALE.fallback,
+      colors: {},
+      ...BACKGROUND_DEFAULTS
+    }
+  }),
+  results: (name) => ({
+    type: 'results',
+    name,
+    visible: false,
+    soloVisible: false,
+    position: 'custom',
+    operator: true,
+    transition: { in: 'auto', out: 'auto', duration: 400 },
+    data: {
+      source: 'isu',
+      event: '',
+      list: '',
+      status: 'auto',
+      count: RESULTS_COUNT.fallback,
+      language: 'en',
+      manual: { title: '', sub: '', label: '', rows: {} },
+      scale: RESULTS_SCALE.fallback,
+      colors: {},
+      ...BACKGROUND_DEFAULTS
+    }
+  }),
+  titleCard: (name) => ({
+    type: 'titleCard',
+    name,
+    visible: false,
+    soloVisible: false,
+    position: 'custom',
+    operator: true,
+    transition: { in: 'auto', out: 'auto', duration: 400 },
+    data: {
+      title: 'TITLE',
+      uppercase: true,
+      font: '',
+      scale: TITLE_SCALE.fallback,
+      colors: {},
+      ...BACKGROUND_DEFAULTS
+    }
+  }),
   hockeyScorebug: (name) => ({
     type: 'hockeyScorebug',
     name,
@@ -249,6 +373,35 @@ const GRAPHIC_TEMPLATES = {
     operator: true,
     data: defaultHockeyScorebugData()
   })
+}
+
+/** Clock, date, topic and running text, with one panel on the right (see public/shared/info-bar.js). */
+export function defaultInfoBarData() {
+  return {
+    panel: 'none',
+    time: '{{time}}',
+    date: '{{date}}',
+    topic: 'Topic',
+    messages: [{ id: `msg-seed-${Date.now()}`, text: 'Welcome to the stream', enabled: true }],
+    separator: '•',
+    speed: INFO_BAR_SPEED,
+    message: '',
+    uppercase: true,
+    crossfadeMs: INFO_BAR_CROSSFADE_MS,
+    yieldTo: [],
+    colors: {}
+  }
+}
+
+/** After Effects animation (Lottie). `overrides` is keyed by layer name, see public/shared/motion.js. */
+export function defaultMotionData() {
+  return {
+    src: '',
+    fields: [],
+    overrides: {},
+    speed: 1,
+    placement: { x: 0, y: 0, scale: 100 }
+  }
 }
 
 export function defaultImageData() {

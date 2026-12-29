@@ -134,6 +134,7 @@
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--pv-space-2xs);
 }
 
@@ -214,10 +215,22 @@
 }
 
 .layout-layer__type {
-  flex-shrink: 0;
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--pv-type-caption);
   color: var(--pv-text-tertiary);
+}
+
+.layout-layer .pill {
+  flex-shrink: 0;
+}
+
+.layout-layer .pill--group-hidden {
+  border: 1px dashed var(--pv-border-strong);
+  color: var(--pv-text-secondary);
 }
 
 .layout-layer__lock {
