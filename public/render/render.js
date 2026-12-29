@@ -30,6 +30,7 @@ import {
 } from '/public/shared/hockey-utils.js'
 import { reconnectAfterServerDisconnect } from '/public/shared/reconnect.js'
 import { activeImage, imageItems, imageSize, imageVariant } from '/public/shared/image-list.js'
+import { leaveMotion, mountMotion, preloadMotion, stopMotion } from '/public/render/motion-player.js'
 import { graphicUsesLiveVariables, resolveGraphicVariables, variableContext } from '/public/shared/variables.js'
 
 const stage = document.getElementById('stage')
@@ -627,6 +628,13 @@ function updateHockeyScorebug(layer, graphic) {
   })
 }
 
+function startMotion(layer, graphic, options = {}) {
+  mountMotion(layer, graphic, assetUrl(graphic.data.src), {
+    ...options,
+    onError: (err) => reportGraphicError(graphic, 'motion', err)
+  })
+}
+
 function mountGraphicRuntime(layer, graphic) {
   const inner = layer.querySelector('.graphic')
   if (!inner) return
@@ -638,6 +646,10 @@ function mountGraphicRuntime(layer, graphic) {
   }
   if (graphic.type === 'f1Timing') {
     mountF1Timing(layer, graphic)
+  }
+  if (graphic.type === 'motion') {
+    // With a fade/wipe/cut the design appears finished, without its own entrance.
+    startMotion(layer, graphic, { skipIn: graphicTransition(graphic).in !== 'auto' })
   }
   if (graphic.type === 'clock') {
     startClock(inner.querySelector('.time'), graphic.data?.format)
@@ -1305,6 +1317,8 @@ function graphicHtml(graphic) {
       return buildF1Timing(d, graphic.id)
     case 'hockeyScorebug':
       return buildHockeyScorebug(d, graphic.id)
+    case 'motion':
+      return '<div class="motion-root"></div>'
     case 'clock':
       return `<span class="time">--:--</span>`
     default:
@@ -1391,6 +1405,11 @@ async function preloadImagesForState(state) {
       if (img.id === g.data?.activeImageId && canRenderGraphic(g)) urgent.push(pending)
     }
   }
+  for (const g of asArray(state?.graphics)) {
+    if (g?.type !== 'motion' || !g.data?.src) continue
+    const pending = preloadMotion(assetUrl(g.data.src))
+    if (canRenderGraphic(g)) urgent.push(pending)
+  }
   if (!urgent.length) return
   await Promise.race([Promise.all(urgent), new Promise((r) => setTimeout(r, IMAGE_DECODE_TIMEOUT_MS))])
 }
@@ -1447,6 +1466,11 @@ function updateLayerContent(layer, graphic) {
     updateImageLayer(inner, graphic, tr)
     return
   }
+  if (graphic.type === 'motion' && inner.querySelector('.motion-root')) {
+    rememberTransition(layer, graphic)
+    startMotion(layer, graphic)
+    return
+  }
   // Build first: if the builder throws, the last good frame (and its timers)
   // stays on air instead of a half-torn-down layer.
   const html = graphicHtml(graphic)
@@ -1469,7 +1493,7 @@ function layerPositionClass(graphic) {
       graphic.type === 'customScoreboard' ||
       graphic.type === 'composedScore') &&
     matchHasDesign(graphic.data)
-  if (usesStage) return 'graphic-layer graphic-layer--stage'
+  if (usesStage || graphic.type === 'motion') return 'graphic-layer graphic-layer--stage'
   if (graphic.type === 'image') {
     const variant = imageVariant(graphic.data)
     if (variant === 'fullScreen') return 'graphic-layer graphic-layer--stage'
@@ -1516,6 +1540,8 @@ function renderGraphic(graphic) {
       inner.querySelector('.quiz-board')?.classList.add('is-entering')
     } else if (graphic.type === 'f1Timing') {
       // Rijen animeren individueel met stagger (zie updateF1Tower)
+    } else if (graphic.type === 'motion') {
+      // The After Effects entrance plays (see motion-player.js)
     } else if (graphic.type === 'hockeyScorebug') {
       inner.querySelector('.hockey-bug')?.classList.add('is-entering')
     } else {
@@ -1624,6 +1650,7 @@ function canRenderGraphic(graphic) {
   if (!graphicShown(graphic)) return false
   const data = asObject(graphic.data)
   if (graphic.type === 'image' && !activeImage(data)) return false
+  if (graphic.type === 'motion' && !textOf(data.src)) return false
   if (graphic.type === 'lowerThirdShow') {
     const id = data.activeEntryId
     if (!id) return false
@@ -1673,6 +1700,7 @@ function syncGraphics(rawGraphics) {
 
 function removeLayerNow(id, layer) {
   stopCustomTicker(id)
+  stopMotion(id)
   if (layer) {
     clearTimers(layer)
     layer.remove()
@@ -1698,7 +1726,10 @@ function scheduleLayerRemoval(id, layer) {
   }
   removalTimers.set(id, setTimeout(finish, TRANSITION_DEFAULT_MS * 4))
   const f1Tower = layer.querySelector('.f1-tower')
-  if (out === 'auto' && f1Tower) {
+  const motionExit = out === 'auto' ? leaveMotion(id) : 0
+  if (motionExit) {
+    wait = motionExit
+  } else if (out === 'auto' && f1Tower) {
     wait = animateF1TowerOut(f1Tower)
   } else if (out === 'auto') {
     const board = layer.querySelector('.match-board') || layer.querySelector('.hockey-bug')

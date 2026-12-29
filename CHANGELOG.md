@@ -11,6 +11,15 @@ material. The entries below are reconstructed from that history; the tags
 
 ## [Unreleased]
 
+### Added
+
+- **Motion widget (beta)**: play After Effects animations exported as Lottie (`.json`,
+  Bodymovin) as sharp, scalable layers. The entrance plays on *Go live*, the design stays
+  on air until it is taken off, then the exit plays (After Effects markers `in`, `hold`
+  and `out`; a precomp named `[loop] …` keeps moving during the hold). Text, font, colour,
+  size, position and visibility can be adjusted per layer; the file itself never changes,
+  so every layer can go back to the design. Texts are on the operator card.
+
 ## [0.11.0] - 2026-11-18
 
 Update ProVerlay from inside the app, and a Debug console that shows what the server and

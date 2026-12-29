@@ -1397,3 +1397,19 @@ html[data-preview-window] .score-canvas--no-bg {
   font-size: 30px;
   font-weight: 650;
 }
+
+/* Motion widget: the After Effects canvas fills the stage; boxes may move off it. */
+.graphic--motion,
+.graphic--motion .motion-root,
+.graphic--motion .motion-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.graphic--motion .motion-canvas svg {
+  display: block;
+}

@@ -34,6 +34,7 @@ const TYPE_LABELS = {
   quizShow: 'Quiz',
   message: 'Message',
   image: 'Image',
+  motion: 'Motion',
   clock: 'Clock',
   f1Timing: 'F1 timing',
   hockeyScorebug: 'Hockey scorebug'

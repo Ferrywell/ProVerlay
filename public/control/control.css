@@ -941,3 +941,23 @@ code {
   margin-left: 0.35rem;
   font-weight: 600;
 }
+
+/* Motion widget: one block per After Effects layer */
+.motion-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.motion-layer {
+  margin-top: 14px;
+}
+
+.motion-layer .field--wide {
+  grid-column: 1 / -1;
+}
+
+.motion-layer.is-changed legend::after {
+  content: ' · adjusted';
+  font-weight: 400;
+}

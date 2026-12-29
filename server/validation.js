@@ -8,6 +8,7 @@
 import nodePath from 'path'
 import { isTrustedHostname } from './netSecurity.js'
 import { IMAGE_FILE_RE, MAX_IMAGES } from '../public/shared/image-list.js'
+import { MOTION_FILE_RE } from '../public/shared/motion.js'
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -152,6 +153,23 @@ function validateImageData(data, where = 'data') {
   }
 }
 
+/** Checks on a (partial) motion widget data payload. */
+function validateMotionData(data, where = 'data') {
+  if (data.src !== undefined && data.src !== '') {
+    const src = data.src
+    if (typeof src !== 'string' || nodePath.basename(src) !== src || src.startsWith('.') || !MOTION_FILE_RE.test(src)) {
+      throw badRequest(`${where}.src: expected a .json file name from the project assets`)
+    }
+  }
+  expectType(data.fields, 'array', `${where}.fields`)
+  expectType(data.speed, 'number', `${where}.speed`)
+  expectType(data.placement, 'object', `${where}.placement`)
+  expectType(data.overrides, 'object', `${where}.overrides`)
+  for (const [layer, override] of Object.entries(data.overrides || {})) {
+    expectType(override, 'object', `${where}.overrides["${layer}"]`)
+  }
+}
+
 /** Type-specific checks on a (partial) graphic.data payload. */
 function validateGraphicData(type, data, path = 'data') {
   if (!isPlainObject(data)) return
@@ -169,6 +187,7 @@ function validateGraphicData(type, data, path = 'data') {
   if (type === 'lowerThirdShow') expectType(data.entries, 'array', `${path}.entries`)
   if (type === 'quizShow') expectType(data.questions, 'array', `${path}.questions`)
   if (type === 'image') validateImageData(data, path)
+  if (type === 'motion') validateMotionData(data, path)
   if (type === 'f1Timing') {
     expectType(data.drivers, 'array', `${path}.drivers`)
     expectType(data.multiviewer, 'object', `${path}.multiviewer`)

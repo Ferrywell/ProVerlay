@@ -115,6 +115,12 @@ const mapList = (list, fn) => (Array.isArray(list) ? list.map((item) => (item &&
 
 const RESOLVERS = {
   message: (d, r) => ({ ...d, text: r(d.text) }),
+  motion: (d, r) => ({
+    ...d,
+    overrides: Object.fromEntries(
+      Object.entries(d.overrides || {}).map(([layer, o]) => [layer, o && typeof o === 'object' ? { ...o, text: r(o.text) } : o])
+    )
+  }),
   lowerThird: (d, r) => ({ ...d, name: r(d.name), title: r(d.title), company: r(d.company) }),
   lowerThirdShow: (d, r) => ({
     ...d,

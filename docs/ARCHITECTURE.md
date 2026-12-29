@@ -104,6 +104,7 @@ and can be renamed freely.
 | `clock` | format (`12H` / `24H`) |
 | `countdown` | seconds, running, format |
 | `image` | images[] (`{ id, src, name, alt }`, src = asset file name), activeImageId, variant (`free` / `lowerThirdSlot` / `fullScreen`), size (`{ mode: original \| fitWidth \| fitCanvas \| percent, percent }`), autoHideMs, rotation (`{ enabled, intervalMs }`). Old `{ src, alt }` widgets are migrated on load to a one-image list (`server/imageMigration.js`) |
+| `motion` | src (Lottie `.json` in the project assets), fields[] (`{ layer, text }`, texts for the operator card), overrides (`{ [layer name]: { text, fontFamily, fontWeight, fontSize, color, color2, x, y, hidden } }`, `null` = as designed), speed, placement (`{ x, y, scale }`, px and %). See `public/shared/motion.js` for markers and the `proverlay.grow` extension |
 | `matchScoreboard` | home/away codes & scores, FIFA clock, layout strip |
 | `f1Timing` | drivers/session, MultiViewer or manual (experimental, see below) |
 | `hockeyScorebug` | home/away codes & scores & colors, quarter countdown clock + SVG ring |

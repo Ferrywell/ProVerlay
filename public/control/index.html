@@ -44,6 +44,7 @@
               <option value="quizShow">Quiz</option>
               <option value="message">Message</option>
               <option value="image">Image</option>
+              <option value="motion">Motion (After Effects) — beta</option>
             </select>
           </label>
           <button class="button button--secondary" id="widget-add" type="button">Add widget</button>
@@ -480,6 +481,28 @@
               <input name="rotationSeconds" type="number" min="2" max="600" step="1" />
             </label>
           </form>
+        </section>
+
+        <section class="glass panel panel--inspector" id="motion-panel" hidden>
+          <div class="panel-head">
+            <h2>Motion <span class="pill pill--beta">Beta</span></h2>
+            <p>An After Effects animation as Lottie file (.json). Everything follows the design until you change it here; the file itself is never changed.</p>
+          </div>
+          <div class="form-grid">
+            <label class="field">
+              <span>Animation file</span>
+              <select id="motion-src"></select>
+            </label>
+            <label class="button button--secondary">Upload .json<input id="motion-file" type="file" accept=".json,application/json" hidden /></label>
+            <p class="op-status" id="motion-status" aria-live="polite"></p>
+          </div>
+          <form id="motion-general" class="form-grid motion-row">
+            <label class="field"><span>Move right (px)</span><input name="x" type="number" step="1" /></label>
+            <label class="field"><span>Move down (px)</span><input name="y" type="number" step="1" /></label>
+            <label class="field"><span>Size (%)</span><input name="scale" type="number" min="5" max="500" step="1" /></label>
+            <label class="field"><span>Speed (%)</span><input name="speed" type="number" min="25" max="400" step="5" /></label>
+          </form>
+          <div id="motion-layers"></div>
         </section>
 
         <section class="glass panel panel--inspector" id="transition-panel" hidden>

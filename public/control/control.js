@@ -22,6 +22,7 @@ import { clockOp, enqueue } from '/public/shared/operate-ui.js'
 import { diffPatch, isEmptyPatch } from '/public/shared/patch-diff.js'
 import { createFormSession, saveFormSession } from '/public/control/settings-form.js'
 import { createImagePanel } from '/public/control/image-panel.js'
+import { createMotionPanel } from '/public/control/motion-panel.js'
 import { noteActiveProject } from '/public/shared/active-project.js'
 import { resolveGraphicVariables, variableContext } from '/public/shared/variables.js'
 import { wireRenderPreviewLinks } from '/public/shared/render-preview.js'
@@ -56,6 +57,7 @@ const TYPE_LABELS = {
   f1Timing: 'F1 timing',
   hockeyScorebug: 'Hockey scorebug',
   image: 'Image',
+  motion: 'Motion',
 }
 
 const COPY_ALL_RENDER_LABEL = 'Combined render URL'
@@ -178,6 +180,7 @@ const quizCorrect = document.getElementById('quiz-correct')
 const quizCancel = document.getElementById('quiz-cancel')
 const transitionPanel = document.getElementById('transition-panel')
 const imagePanelEl = document.getElementById('image-panel')
+const motionPanelEl = document.getElementById('motion-panel')
 const dataBindingNotice = document.getElementById('data-binding-notice')
 const transitionIn = document.getElementById('transition-in')
 const transitionOut = document.getElementById('transition-out')
@@ -409,6 +412,7 @@ function hideAllInspectorPanels() {
   if (quizPanel) quizPanel.hidden = true
   if (transitionPanel) transitionPanel.hidden = true
   if (imagePanelEl) imagePanelEl.hidden = true
+  if (motionPanelEl) motionPanelEl.hidden = true
   if (dataBindingNotice) dataBindingNotice.hidden = true
   if (dashboardOperatePanel) dashboardOperatePanel.hidden = true
 }
@@ -490,6 +494,11 @@ function showSettingsInspector(graphic) {
     if (imagePanelEl) {
       imagePanelEl.hidden = false
       imagePanel.sync(graphic)
+    }
+  } else if (graphic.type === 'motion') {
+    if (motionPanelEl) {
+      motionPanelEl.hidden = false
+      motionPanel.sync(graphic)
     }
   }
   if (transitionPanel) {
@@ -1439,8 +1448,12 @@ const imagePanel = createImagePanel(imagePanelEl, {
   promptName: (opts) => promptName(opts)
 })
 
+const motionPanel = createMotionPanel(motionPanelEl, {
+  getProjectId: () => currentState?.projectId || 'blank'
+})
+
 function settingsSessions() {
-  return [matchSession, tickerSession, countdownSession, hockeySession, rosterTemplateSession, transitionSession, imagePanel]
+  return [matchSession, tickerSession, countdownSession, hockeySession, rosterTemplateSession, transitionSession, imagePanel, motionPanel]
 }
 
 /* ------------------------------------------------------------ match form */
@@ -1835,7 +1848,8 @@ widgetAdd?.addEventListener('click', async () => {
     message: 'Message',
     f1Timing: 'F1 timing',
     hockeyScorebug: 'Hockey scorebug',
-    image: 'Images'
+    image: 'Images',
+    motion: 'Motion'
   }
   const defaultName = defaultNames[type] || 'New widget'
   const name = await promptName({

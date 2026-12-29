@@ -156,6 +156,7 @@ export function defaultStreamCountdownData() {
  *   quizShow                          top-left    (panel itself sits left, see data.panel)
  *   f1Timing                          custom      (left side, data.placementFree; experimental)
  *   image                             center      (free placement, original size)
+ *   motion                            full canvas (the design places itself, plus data.placement)
  * Only newly created widgets use these; existing projects keep their positions.
  */
 const GRAPHIC_TEMPLATES = {
@@ -240,6 +241,15 @@ const GRAPHIC_TEMPLATES = {
     operator: true,
     data: defaultImageData()
   }),
+  motion: (name) => ({
+    type: 'motion',
+    name,
+    visible: false,
+    soloVisible: false,
+    position: 'center',
+    operator: true,
+    data: defaultMotionData()
+  }),
   hockeyScorebug: (name) => ({
     type: 'hockeyScorebug',
     name,
@@ -249,6 +259,17 @@ const GRAPHIC_TEMPLATES = {
     operator: true,
     data: defaultHockeyScorebugData()
   })
+}
+
+/** After Effects animation (Lottie). `overrides` is keyed by layer name, see public/shared/motion.js. */
+export function defaultMotionData() {
+  return {
+    src: '',
+    fields: [],
+    overrides: {},
+    speed: 1,
+    placement: { x: 0, y: 0, scale: 100 }
+  }
 }
 
 export function defaultImageData() {

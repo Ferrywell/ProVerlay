@@ -4,6 +4,7 @@ import { Transform } from 'stream'
 import { pipeline } from 'stream/promises'
 import path from 'path'
 import crypto from 'crypto'
+import { MOTION_FILE_RE, motionProblem } from '../public/shared/motion.js'
 import { BLANK_PROJECT, SEED_REGISTRY } from './projectSeed.js'
 import { getDataDir } from './paths.js'
 import { enqueueWrite, writeJsonAtomic, writeFileAtomic, renameWithRetry } from './writeQueue.js'
@@ -33,7 +34,7 @@ async function openZip(filePath) {
 }
 
 /** Asset types that may be uploaded, imported and served. No HTML; SVG is served with a sandbox CSP (app.js). */
-export const ASSET_EXT_RE = /\.(png|apng|jpe?g|webp|gif|svg|ttf|otf|woff2?)$/i
+export const ASSET_EXT_RE = /\.(png|apng|jpe?g|webp|gif|svg|ttf|otf|woff2?|json)$/i
 
 /** Zip import limits (zip-bomb protection). */
 export const IMPORT_LIMITS = {
@@ -568,7 +569,17 @@ export async function saveAsset(projectId, filename, buffer) {
   if (!(await projectExists(projectId))) throw new HttpError(404, 'Project not found')
   const safe = path.basename(String(filename || '')).replace(/[^a-zA-Z0-9._-]/g, '_')
   if (!ASSET_EXT_RE.test(safe) || safe.startsWith('.')) {
-    throw badRequest('Unsupported file type. Allowed: png, apng, jpg, jpeg, webp, gif, svg, ttf, otf, woff, woff2')
+    throw badRequest('Unsupported file type. Allowed: png, apng, jpg, jpeg, webp, gif, svg, ttf, otf, woff, woff2, json (Lottie)')
+  }
+  if (MOTION_FILE_RE.test(safe)) {
+    let json = null
+    try {
+      json = JSON.parse(buffer.toString('utf8'))
+    } catch {
+      throw badRequest('This .json file is not valid JSON')
+    }
+    const problem = motionProblem(json)
+    if (problem) throw badRequest(`This .json file is ${problem}`)
   }
   const dir = assetsDir(projectId)
   await fs.mkdir(dir, { recursive: true })
