@@ -11,6 +11,11 @@ material. The entries below are reconstructed from that history; the tags
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-29
+
+Run a complete show from one page: programme, lower thirds, info bar, results and a brand that every
+widget follows, plus a safe page for whoever looks after the running text.
+
 ### Added
 
 - **Brand**: drop a whole folder of logos, fonts, animations and backgrounds, choose colors, font and
@@ -466,7 +471,9 @@ and a clean repository.
   operator, scoreboard editor, render page for OBS/vMix, project system with
   `.proverlay` export/import, and the Bitfocus Companion module.
 
-[Unreleased]: https://github.com/Ferrywell/ProVerlay/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/Ferrywell/ProVerlay/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Ferrywell/ProVerlay/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/Ferrywell/ProVerlay/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Ferrywell/ProVerlay/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Ferrywell/ProVerlay/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Ferrywell/ProVerlay/compare/v0.8.0...v0.9.0
